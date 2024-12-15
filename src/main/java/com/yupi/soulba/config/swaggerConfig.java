@@ -12,7 +12,6 @@ import springfox.documentation.spi.DocumentationType;
 import springfox.documentation.spring.web.plugins.Docket;
 import springfox.documentation.swagger2.annotations.EnableSwagger2WebMvc;
 
-
 /**
  * 自定义 Swagger 接口文档的配置
  * 
@@ -42,10 +41,9 @@ public class swaggerConfig {
                 .title("408用户中心")
                 .description("接口文档")
                 .termsOfServiceUrl("xxx")
-                .contact(new Contact("guojiang","xxx","xxx"))
+                .contact(new Contact("过江辉-黄云杰","xxx","xxx"))
                 .version("1.0")
                 .build();
-                
     }
 }
 

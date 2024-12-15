@@ -8,7 +8,7 @@ import java.io.Serializable;
 /**
  * 用户登录请求体
  *
- * @author <a href="https://github.com/liyupi">黄云杰、过江辉</a>
+ * @author 黄云杰、过江辉
  */
 @Data
 public class UserLoginRequest implements Serializable {
@@ -25,5 +25,4 @@ public class UserLoginRequest implements Serializable {
      */
     private String userPassword;
 
-    // https://www.code-nav.cn/
 }

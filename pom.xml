@@ -12,8 +12,8 @@
     <groupId>com.yupi</groupId>
     <artifactId>soulba-backend</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>user-center-backend</name>
-    <description>user-center-backend</description>
+    <name>soulBa-backend</name>
+    <description>soulBa-backend</description>
     <properties>
         <java.version>1.8</java.version>
     </properties>
@@ -54,6 +54,11 @@
             <groupId>org.apache.commons</groupId>
             <artifactId>commons-lang3</artifactId>
             <version>3.12.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-collections4</artifactId>
+            <version>4.4</version>
         </dependency>
         <!-- https://mvnrepository.com/artifact/com.google.code.gson/gson -->
         <dependency>
