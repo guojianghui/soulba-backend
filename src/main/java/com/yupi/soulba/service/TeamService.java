@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.extension.service.IService;
 import com.yupi.soulba.model.domain.User;
 import com.yupi.soulba.model.dto.TeamQuery;
 import com.yupi.soulba.model.request.TeamJoinRequest;
+import com.yupi.soulba.model.request.TeamQuitRequest;
 import com.yupi.soulba.model.request.TeamUpdateRequest;
 import com.yupi.soulba.model.vo.TeamUserVo;
 
@@ -48,4 +49,12 @@ public interface TeamService extends IService<Team> {
      * @return
      */
     boolean joinTeam(TeamJoinRequest teamJoinRequest, User loginUser);
+
+    /**
+     * 退出队伍
+     * @param teamQuitRequest
+     * @param loginUser
+     * @return
+     */
+    boolean quitTeam(TeamQuitRequest teamQuitRequest, User loginUser);
 }

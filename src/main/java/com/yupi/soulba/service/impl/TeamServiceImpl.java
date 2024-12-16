@@ -10,6 +10,7 @@ import com.yupi.soulba.model.domain.UserTeam;
 import com.yupi.soulba.model.dto.TeamQuery;
 import com.yupi.soulba.model.enums.TeamStatusEnum;
 import com.yupi.soulba.model.request.TeamJoinRequest;
+import com.yupi.soulba.model.request.TeamQuitRequest;
 import com.yupi.soulba.model.request.TeamUpdateRequest;
 import com.yupi.soulba.model.vo.TeamUserVo;
 import com.yupi.soulba.model.vo.UserVo;
@@ -298,9 +299,7 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "最多创建和加入五个队伍");
         }
         // 不能加入已满队伍
-        queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("teamId", joinTeamId);
-        long hasJoinUserNum = userTeamService.count(queryWrapper);
+        long hasJoinUserNum = this.getTeamUserNumByTeamId(joinTeamId);
         if(hasJoinUserNum >= joinTeam.getMaxNum()) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "加入队伍已满");
         }
@@ -318,6 +317,87 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
         userTeam.setUserId(userId);
         userTeam.setJoinTime(new Date());
         return userTeamService.save(userTeam);
+    }
+
+    /**
+     * 退出队伍
+     * @param teamQuitRequest
+     * @param loginUser
+     * @return
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean quitTeam(TeamQuitRequest teamQuitRequest, User loginUser) {
+        if(teamQuitRequest == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        Long quitTeamId = teamQuitRequest.getTeamId();
+        if(quitTeamId == null || quitTeamId <= 0) {
+            throw new BusinessException(ErrorCode.NULL_ERROR, "退出队伍不存在");
+        }
+        Team quitTeam = this.getById(quitTeamId);
+        if(quitTeam == null) {
+            throw new BusinessException(ErrorCode.NULL_ERROR, "退出队伍不存在");
+        }
+        // 确认需要退出的用户在队伍中
+        long userId = loginUser.getId();
+        QueryWrapper<UserTeam> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("teamId", quitTeamId);
+        queryWrapper.eq("userId", userId);
+        long count = userTeamService.count(queryWrapper);
+        if(count < 1) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "退出失败 不在队伍中");
+        }
+        // 如果该队伍只剩一人（也就是队长） 则解散
+        long hasJoinUserNum = this.getTeamUserNumByTeamId(quitTeamId);
+        if(hasJoinUserNum == 1) {
+            // 删除队伍和队伍与用户的关系数据
+            QueryWrapper<UserTeam> removeUserTeamQueryWrapper = new QueryWrapper<>();
+            removeUserTeamQueryWrapper.eq("teamId", quitTeamId);
+            userTeamService.remove(removeUserTeamQueryWrapper);
+            // 删除队伍
+            QueryWrapper<Team> removeTeamQueryWrapper = new QueryWrapper<>();
+            removeTeamQueryWrapper.eq("id", quitTeamId);
+            boolean removeResult = this.remove(removeTeamQueryWrapper);
+            if(!removeResult) {
+                throw new BusinessException(ErrorCode.SYSTEM_ERROR, "解散队伍失败 系统错误");
+            }
+            return removeResult;
+        }
+        // 如果退出用户是队长(创建人) 将队长权限顺位给最早加入的队员
+        if(quitTeam.getUserId() == userId) {
+            QueryWrapper<UserTeam> transferPowerQueryWrapper = new QueryWrapper<>();
+            transferPowerQueryWrapper.eq("teamId", quitTeamId);
+            transferPowerQueryWrapper.last("order by id asc limit 2");
+            List<UserTeam> list = userTeamService.list(transferPowerQueryWrapper);
+            if(CollectionUtils.isEmpty(list) || list.size() != 2) {
+                throw new BusinessException(ErrorCode.SYSTEM_ERROR, "权限顺位失败 系统错误");
+            }
+            UserTeam nextPowerUserTeam = list.get(1);
+            Long nextPowerUserId = nextPowerUserTeam.getUserId();
+            // 队长权限顺位
+            Team updateTeam = new Team();
+            updateTeam.setId(quitTeamId);
+            updateTeam.setUserId(nextPowerUserId);
+            boolean transferPowerResult = this.updateById(updateTeam);
+            if(!transferPowerResult) {
+                throw new BusinessException(ErrorCode.SYSTEM_ERROR, "权限顺位失败 系统错误");
+            }
+        }
+        // 移除用户队伍表数据
+        return userTeamService.remove(queryWrapper);
+         
+    }
+
+    /**
+     * 根据队伍Id获取队伍当前人数
+     * @param teamId
+     * @return
+     */
+    private long getTeamUserNumByTeamId (Long teamId){
+        QueryWrapper<UserTeam> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("teamId", teamId);
+        return userTeamService.count(queryWrapper);
     }
 }
 

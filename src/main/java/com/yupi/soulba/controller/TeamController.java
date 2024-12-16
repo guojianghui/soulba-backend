@@ -11,6 +11,7 @@ import com.yupi.soulba.model.domain.User;
 import com.yupi.soulba.model.dto.TeamQuery;
 import com.yupi.soulba.model.request.TeamAddRequest;
 import com.yupi.soulba.model.request.TeamJoinRequest;
+import com.yupi.soulba.model.request.TeamQuitRequest;
 import com.yupi.soulba.model.request.TeamUpdateRequest;
 import com.yupi.soulba.model.vo.TeamUserVo;
 import com.yupi.soulba.service.TeamService;
@@ -156,5 +157,21 @@ public class TeamController {
         User loginUser = userService.getLoginUser(request);
         boolean joinResult = teamService.joinTeam(teamJoinRequest, loginUser);
         return ResultUtils.success(joinResult);
+    }
+
+    /**
+     * 退出队伍
+     * @param teamQuitRequest
+     * @param request
+     * @return
+     */
+    @PostMapping("/quit")
+    public BaseResponse<Boolean> quitTeam(@RequestBody TeamQuitRequest teamQuitRequest, HttpServletRequest request) {
+        if(teamQuitRequest == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        User loginUser = userService.getLoginUser(request);
+        boolean quitResult = teamService.quitTeam(teamQuitRequest, loginUser);
+        return ResultUtils.success(quitResult);
     }
 }

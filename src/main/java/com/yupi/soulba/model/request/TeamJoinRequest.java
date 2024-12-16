@@ -17,7 +17,7 @@ public class TeamJoinRequest implements Serializable {
     private static final long serialVersionUID = -2526391882474519492L;
     
     /**
-     * id
+     * 队伍Id
      */
     private Long teamId;
 
