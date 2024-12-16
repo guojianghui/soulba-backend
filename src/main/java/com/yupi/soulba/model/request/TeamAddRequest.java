@@ -1,6 +1,7 @@
 package com.yupi.soulba.model.request;
 
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import lombok.Data;
 import java.io.Serializable;
 import java.util.Date;
@@ -13,8 +14,9 @@ import java.util.Date;
 @Data
 public class TeamAddRequest implements Serializable {
 
-    private static final long serialVersionUID = 3191241716373120793L;
-
+    @TableField(exist = false)
+    private static final long serialVersionUID = -3886959016217364548L;
+    
     /**
      * 队伍名称
      */

@@ -10,6 +10,7 @@ import com.yupi.soulba.model.domain.Team;
 import com.yupi.soulba.model.domain.User;
 import com.yupi.soulba.model.dto.TeamQuery;
 import com.yupi.soulba.model.request.TeamAddRequest;
+import com.yupi.soulba.model.vo.TeamUserVo;
 import com.yupi.soulba.service.TeamService;
 import com.yupi.soulba.service.UserService;
 import lombok.extern.slf4j.Slf4j;
@@ -106,15 +107,24 @@ public class TeamController {
      * @param teamQuery
      * @return
      */
+//    @GetMapping("/list")
+//    public BaseResponse<List<Team>> listTeams(TeamQuery teamQuery) {
+//        if(teamQuery == null){
+//            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+//        }
+//        Team team = new Team();
+//        BeanUtils.copyProperties(teamQuery, team);
+//        QueryWrapper<Team> queryWrapper = new QueryWrapper<>(team);
+//        List<Team> teamList = teamService.list(queryWrapper);
+//        if(teamList == null) {
+//            throw new BusinessException(ErrorCode.NULL_ERROR);
+//        }
+//        return ResultUtils.success(teamList);
+//    }
+
     @GetMapping("/list")
-    public BaseResponse<List<Team>> listTeams(TeamQuery teamQuery) {
-        if(teamQuery == null){
-            throw new BusinessException(ErrorCode.PARAMS_ERROR);
-        }
-        Team team = new Team();
-        BeanUtils.copyProperties(teamQuery, team);
-        QueryWrapper<Team> queryWrapper = new QueryWrapper<>(team);
-        List<Team> teamList = teamService.list(queryWrapper);
+    public BaseResponse<List<TeamUserVo>> listTeams(TeamQuery teamQuery) {
+        List<TeamUserVo> teamList = teamService.listTeams(teamQuery);
         if(teamList == null) {
             throw new BusinessException(ErrorCode.NULL_ERROR);
         }

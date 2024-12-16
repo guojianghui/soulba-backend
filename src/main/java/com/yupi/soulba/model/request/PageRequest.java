@@ -1,5 +1,6 @@
-package com.yupi.soulba.common;
+package com.yupi.soulba.model.request;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import lombok.Data;
 import java.io.Serializable;
 
@@ -11,9 +12,9 @@ import java.io.Serializable;
 @Data
 public class PageRequest implements Serializable {
 
-
-    private static final long serialVersionUID = -5860707094194210842L;
-
+    @TableField(exist = false)
+    private static final long serialVersionUID = -2441281134552197651L;
+    
     /**
      * 页面大小
      */

@@ -1,6 +1,7 @@
 package com.yupi.soulba.model.request;
 
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -13,8 +14,9 @@ import java.io.Serializable;
 @Data
 public class UserLoginRequest implements Serializable {
 
-    private static final long serialVersionUID = 3191241716373120793L;
-
+    @TableField(exist = false)
+    private static final long serialVersionUID = 7244941898893888540L;
+    
     /**
      * 用户账号
      */

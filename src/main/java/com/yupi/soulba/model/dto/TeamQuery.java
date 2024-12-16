@@ -1,6 +1,7 @@
 package com.yupi.soulba.model.dto;
 
-import com.yupi.soulba.common.PageRequest;
+import com.baomidou.mybatisplus.annotation.TableField;
+import com.yupi.soulba.model.request.PageRequest;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
@@ -10,10 +11,19 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 @Data
 public class TeamQuery extends PageRequest {
+    
+    @TableField(exist = false)
+    private static final long serialVersionUID = 2743811185425526941L;
+    
     /**
      * id
      */
     private Long id;
+
+    /**
+     * 搜索关键词（同时对 队伍名称 和 队伍描述 搜索）
+     */
+    private String searchKey;
 
     /**
      * 队伍名称
@@ -21,7 +31,7 @@ public class TeamQuery extends PageRequest {
     private String name;
 
     /**
-     * 描述
+     * 队伍描述
      */
     private String description;
 

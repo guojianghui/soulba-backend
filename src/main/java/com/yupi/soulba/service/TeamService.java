@@ -3,6 +3,10 @@ package com.yupi.soulba.service;
 import com.yupi.soulba.model.domain.Team;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.yupi.soulba.model.domain.User;
+import com.yupi.soulba.model.dto.TeamQuery;
+import com.yupi.soulba.model.vo.TeamUserVo;
+
+import java.util.List;
 
 /**
 * @author 过江辉
@@ -18,4 +22,11 @@ public interface TeamService extends IService<Team> {
      * @return
      */
     long addTeam(Team team, User loginUser);
+
+    /**
+     * 搜索队伍
+     * @param teamQuery
+     * @return
+     */
+    List<TeamUserVo> listTeams(TeamQuery teamQuery);
 }

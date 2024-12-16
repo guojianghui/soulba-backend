@@ -9,10 +9,16 @@ import lombok.Data;
 /**
  * 用户队伍关系表
  * @TableName user_team
+ * 
+ * @author 黄云杰、过江辉
  */
 @TableName(value ="user_team")
 @Data
 public class UserTeam implements Serializable {
+
+    @TableField(exist = false)
+    private static final long serialVersionUID = -3292980739103280810L;
+    
     /**
      * 主键
      */
@@ -49,7 +55,4 @@ public class UserTeam implements Serializable {
      */
     @TableLogic
     private Integer isDelete;
-
-    @TableField(exist = false)
-    private static final long serialVersionUID = 1L;
 }

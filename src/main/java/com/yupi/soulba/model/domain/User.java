@@ -9,11 +9,15 @@ import java.util.Date;
 /**
  * 用户实体
  *
- * @author <a href="https://github.com/liyupi">黄云杰、过江辉</a>
+ * @author 黄云杰、过江辉
  */
 @TableName(value = "user")
 @Data
 public class User implements Serializable {
+
+    @TableField(exist = false)
+    private static final long serialVersionUID = -7000516535999999143L;
+    
     /**
      * id
      */
@@ -90,8 +94,4 @@ public class User implements Serializable {
      * 星球编号
      */
     private String planetCode;
-
-
-    @TableField(exist = false)
-    private static final long serialVersionUID = 1L;
 }

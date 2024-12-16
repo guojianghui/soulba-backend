@@ -7,16 +7,23 @@ import com.yupi.soulba.exception.BusinessException;
 import com.yupi.soulba.model.domain.Team;
 import com.yupi.soulba.model.domain.User;
 import com.yupi.soulba.model.domain.UserTeam;
+import com.yupi.soulba.model.dto.TeamQuery;
 import com.yupi.soulba.model.enums.TeamStatusEnum;
+import com.yupi.soulba.model.vo.TeamUserVo;
+import com.yupi.soulba.model.vo.UserVo;
 import com.yupi.soulba.service.TeamService;
 import com.yupi.soulba.mapper.TeamMapper;
+import com.yupi.soulba.service.UserService;
 import com.yupi.soulba.service.UserTeamService;
+import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import javax.annotation.Resource;
+import java.util.ArrayList;
 import java.util.Date;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -29,6 +36,9 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
 
     @Resource
     private UserTeamService userTeamService;
+    
+    @Resource
+    private UserService userService;
     
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -103,6 +113,78 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "创建队伍失败");
         }
         return teamId;
+    }
+
+    /**
+     * 搜索队伍
+     * @param teamQuery
+     * @return
+     */
+    @Override
+    public List<TeamUserVo> listTeams(TeamQuery teamQuery) {
+        QueryWrapper<Team> queryWrapper = new QueryWrapper<>();
+        // 组合查询条件
+        if (teamQuery != null) {
+            Long id = teamQuery.getId();
+            if(id != null && id > 0) {
+                queryWrapper.eq("id", id);
+            }
+            String name = teamQuery.getName();
+            if(StringUtils.isNotBlank(name)) {
+                queryWrapper.like("name", name);
+            }
+            String description = teamQuery.getDescription();
+            if(StringUtils.isNotBlank(description)) {
+                queryWrapper.like("description", description);
+            }
+            Integer maxNum = teamQuery.getMaxNum();
+            // 查询最大人数相等的
+            if(maxNum != null && maxNum > 0) {
+                queryWrapper.eq("maxNum", maxNum);
+            }
+            Long userId = teamQuery.getUserId();
+            // 根据创建人来查询
+            if(userId != null && userId > 0) {
+                queryWrapper.eq("userId", userId);
+            }
+            Integer status = teamQuery.getStatus();
+            // 根据状态查询
+            if(status != null && status > -1) {
+                queryWrapper.eq("status", status);
+            }
+        }
+        // 不展示已过期的队伍
+        // expireTime = null or expireTime > now()
+        queryWrapper.and(q -> q.lt("expireTime", new Date()).or().isNull("expireTime"));
+        List<Team> teamList = this.list(queryWrapper);
+        if(CollectionUtils.isEmpty(teamList)) {
+            return new ArrayList<>();
+        }
+// 关联查询用户信息
+// 1. 写 SQL 查询
+// 查询队伍和创建人的信息: select * from team t left join user u on t.userId = u.id;
+// 查询队伍和已加入队伍成员的信息: select * from team t join user_team ut on t.id = ut.teamId;
+        // 关联查询创建人的信息
+        List<TeamUserVo> teamUserVoList = new ArrayList<>();
+        for (Team team : teamList) {
+            Long userId = team.getUserId();
+            if(userId == null) {
+                continue;
+            }
+            User user = userService.getById(userId);
+            TeamUserVo teamUserVo = new TeamUserVo();
+            // 封装 teamUserVo
+            BeanUtils.copyProperties(team, teamUserVo);
+            //脱敏用户信息
+            User safetyUser = userService.getSafetyUser(user);
+            UserVo userVo = new UserVo();
+            // 封装 teamUserVo
+            BeanUtils.copyProperties(user, userVo);
+            // 将队伍创建人信息封装进 teamUserVo
+            teamUserVo.setCreateUserVo(userVo);
+            teamUserVoList.add(teamUserVo);
+        }
+        return teamUserVoList;
     }
 }
 
