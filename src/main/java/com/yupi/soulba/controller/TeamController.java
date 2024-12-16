@@ -10,6 +10,7 @@ import com.yupi.soulba.model.domain.Team;
 import com.yupi.soulba.model.domain.User;
 import com.yupi.soulba.model.dto.TeamQuery;
 import com.yupi.soulba.model.request.TeamAddRequest;
+import com.yupi.soulba.model.request.TeamUpdateRequest;
 import com.yupi.soulba.model.vo.TeamUserVo;
 import com.yupi.soulba.service.TeamService;
 import com.yupi.soulba.service.UserService;
@@ -70,15 +71,17 @@ public class TeamController {
 
     /**
      * 更新队伍信息
-     * @param team
+     * @param teamUpdateRequest
+     * @param request
      * @return
      */
     @PostMapping("/update")
-    public BaseResponse<Boolean> updateTeam(@RequestBody Team team){
-        if(team == null){
+    public BaseResponse<Boolean> updateTeam(@RequestBody TeamUpdateRequest teamUpdateRequest, HttpServletRequest request){
+        if(teamUpdateRequest == null){
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
-        boolean result = teamService.updateById(team);
+        User loginUser = userService.getLoginUser(request);
+        boolean result = teamService.updateTeam(teamUpdateRequest, loginUser);
         if(!result) {
             throw new BusinessException(ErrorCode.SYSTEM_ERROR, "更新失败");
         }
@@ -107,21 +110,6 @@ public class TeamController {
      * @param teamQuery
      * @return
      */
-//    @GetMapping("/list")
-//    public BaseResponse<List<Team>> listTeams(TeamQuery teamQuery) {
-//        if(teamQuery == null){
-//            throw new BusinessException(ErrorCode.PARAMS_ERROR);
-//        }
-//        Team team = new Team();
-//        BeanUtils.copyProperties(teamQuery, team);
-//        QueryWrapper<Team> queryWrapper = new QueryWrapper<>(team);
-//        List<Team> teamList = teamService.list(queryWrapper);
-//        if(teamList == null) {
-//            throw new BusinessException(ErrorCode.NULL_ERROR);
-//        }
-//        return ResultUtils.success(teamList);
-//    }
-
     @GetMapping("/list")
     public BaseResponse<List<TeamUserVo>> listTeams(TeamQuery teamQuery, HttpServletRequest request) {
         if (teamQuery == null) {

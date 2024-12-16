@@ -15,8 +15,8 @@ import java.util.Date;
 public class TeamAddRequest implements Serializable {
 
     @TableField(exist = false)
-    private static final long serialVersionUID = -3886959016217364548L;
-    
+    private static final long serialVersionUID = 3191241716373120793L;
+
     /**
      * 队伍名称
      */

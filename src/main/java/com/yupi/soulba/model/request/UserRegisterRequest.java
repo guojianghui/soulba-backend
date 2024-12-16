@@ -14,8 +14,8 @@ import java.io.Serializable;
 public class UserRegisterRequest implements Serializable {
 
     @TableField(exist = false)
-    private static final long serialVersionUID = 8062466822478082320L;
-    
+    private static final long serialVersionUID = 3191241716373120793L;
+
     /**
      * 用户账号
      */

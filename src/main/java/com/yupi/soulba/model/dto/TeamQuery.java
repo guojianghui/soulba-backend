@@ -11,15 +11,11 @@ import lombok.EqualsAndHashCode;
 @EqualsAndHashCode(callSuper = true)
 @Data
 public class TeamQuery extends PageRequest {
-    
-    @TableField(exist = false)
-    private static final long serialVersionUID = 2743811185425526941L;
-    
     /**
      * id
      */
     private Long id;
-    
+
     /**
      * 搜索关键词（同时对 队伍名称 和 队伍描述 搜索）
      */
@@ -32,7 +28,7 @@ public class TeamQuery extends PageRequest {
     private String name;
 
     /**
-     * 队伍描述
+     * 描述
      */
     private String description;
 

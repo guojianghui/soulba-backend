@@ -4,6 +4,7 @@ import com.yupi.soulba.model.domain.Team;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.yupi.soulba.model.domain.User;
 import com.yupi.soulba.model.dto.TeamQuery;
+import com.yupi.soulba.model.request.TeamUpdateRequest;
 import com.yupi.soulba.model.vo.TeamUserVo;
 
 import java.util.List;
@@ -30,4 +31,12 @@ public interface TeamService extends IService<Team> {
      * @return
      */
     List<TeamUserVo> listTeams(TeamQuery teamQuery, boolean isAdmin);
+
+    /**
+     * 更新队伍
+     * @param teamUpdateRequest
+     * @param loginUser
+     * @return
+     */
+    boolean updateTeam(TeamUpdateRequest teamUpdateRequest, User loginUser);
 }

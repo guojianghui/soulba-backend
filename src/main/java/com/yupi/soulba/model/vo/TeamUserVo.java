@@ -1,5 +1,6 @@
 package com.yupi.soulba.model.vo;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -13,9 +14,8 @@ import java.util.List;
  */
 @Data
 public class TeamUserVo implements Serializable {
-    
-    private static final long serialVersionUID = 2072578942750668989L;
-    
+
+
     /**
      * id
      */
@@ -65,4 +65,7 @@ public class TeamUserVo implements Serializable {
      * 队伍创建人用户信息
      */
     UserVo createUserVo;
+
+    @TableField(exist = false)
+    private static final long serialVersionUID = 1L;
 }

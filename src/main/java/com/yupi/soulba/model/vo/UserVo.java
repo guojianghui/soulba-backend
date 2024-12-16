@@ -1,5 +1,6 @@
 package com.yupi.soulba.model.vo;
 
+import com.baomidou.mybatisplus.annotation.TableField;
 import lombok.Data;
 import java.io.Serializable;
 import java.util.Date;
@@ -11,8 +12,6 @@ import java.util.Date;
  */
 @Data
 public class UserVo implements Serializable {
-    
-    private static final long serialVersionUID = -5999498020124580249L;
     
     /**
      * id
@@ -78,4 +77,7 @@ public class UserVo implements Serializable {
      * 星球编号
      */
     private String planetCode;
+
+    @TableField(exist = false)
+    private static final long serialVersionUID = 1L;
 }

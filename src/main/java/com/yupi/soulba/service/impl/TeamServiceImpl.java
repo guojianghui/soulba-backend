@@ -9,6 +9,7 @@ import com.yupi.soulba.model.domain.User;
 import com.yupi.soulba.model.domain.UserTeam;
 import com.yupi.soulba.model.dto.TeamQuery;
 import com.yupi.soulba.model.enums.TeamStatusEnum;
+import com.yupi.soulba.model.request.TeamUpdateRequest;
 import com.yupi.soulba.model.vo.TeamUserVo;
 import com.yupi.soulba.model.vo.UserVo;
 import com.yupi.soulba.service.TeamService;
@@ -39,7 +40,13 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
     
     @Resource
     private UserService userService;
-    
+
+    /**
+     * 创建队伍
+     * @param team
+     * @param loginUser
+     * @return
+     */
     @Override
     @Transactional(rollbackFor = Exception.class)
     public long addTeam(Team team, User loginUser) {
@@ -167,7 +174,7 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
         }
         // 不展示已过期的队伍
         // expireTime = null or expireTime > now()
-        queryWrapper.and(q -> q.lt("expireTime", new Date()).or().isNull("expireTime"));
+        queryWrapper.and(q -> q.gt("expireTime", new Date()).or().isNull("expireTime"));
         // 关联查询用户信息
         List<Team> teamList = this.list(queryWrapper);
         if(CollectionUtils.isEmpty(teamList)) {
@@ -189,14 +196,44 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
             BeanUtils.copyProperties(team, teamUserVo);
             //脱敏用户信息
             User safetyUser = userService.getSafetyUser(user);
-            UserVo userVo = new UserVo();
-            // 封装 teamUserVo
-            BeanUtils.copyProperties(user, userVo);
-            // 将队伍创建人信息封装进 teamUserVo
-            teamUserVo.setCreateUserVo(userVo);
+            if(user != null) {
+                UserVo userVo = new UserVo();
+                // 封装 teamUserVo
+                BeanUtils.copyProperties(user, userVo);
+                // 将队伍创建人信息封装进 teamUserVo
+                teamUserVo.setCreateUserVo(userVo);
+            }
             teamUserVoList.add(teamUserVo);
         }
         return teamUserVoList;
+    }
+
+    /**
+     * 更新队伍
+     * @param teamUpdateRequest
+     * @param loginUser
+     * @return
+     */
+    @Override
+    public boolean updateTeam(TeamUpdateRequest teamUpdateRequest, User loginUser) {
+        if(teamUpdateRequest == null){
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        Long id = teamUpdateRequest.getId();
+        if(id == null || id <= 0) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        Team oldTeam = this.getById(id);
+        if(oldTeam == null) {
+            throw new BusinessException(ErrorCode.NULL_ERROR, "需要更新的队伍不存在");
+        }
+        // 只允许管理员或队伍创建者修改队伍信息
+        if(oldTeam.getUserId() != loginUser.getId() && !userService.isAdmin(loginUser)) {
+            throw new BusinessException(ErrorCode.NO_AUTH, "无权更新队伍信息");
+        }
+        Team newTeam = new Team();
+        BeanUtils.copyProperties(teamUpdateRequest, newTeam);
+        return this.updateById(newTeam);
     }
 }
 

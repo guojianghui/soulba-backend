@@ -13,8 +13,8 @@ import java.io.Serializable;
 public class PageRequest implements Serializable {
 
     @TableField(exist = false)
-    private static final long serialVersionUID = -2441281134552197651L;
-    
+    private static final long serialVersionUID = -5860707094194210842L;
+
     /**
      * 页面大小
      */
