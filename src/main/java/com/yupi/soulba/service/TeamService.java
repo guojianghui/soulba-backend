@@ -26,7 +26,8 @@ public interface TeamService extends IService<Team> {
     /**
      * 搜索队伍
      * @param teamQuery
+     * @param isAdmin
      * @return
      */
-    List<TeamUserVo> listTeams(TeamQuery teamQuery);
+    List<TeamUserVo> listTeams(TeamQuery teamQuery, boolean isAdmin);
 }

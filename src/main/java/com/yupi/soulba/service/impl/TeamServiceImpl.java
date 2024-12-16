@@ -121,13 +121,18 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
      * @return
      */
     @Override
-    public List<TeamUserVo> listTeams(TeamQuery teamQuery) {
+    public List<TeamUserVo> listTeams(TeamQuery teamQuery, boolean isAdmin) {
         QueryWrapper<Team> queryWrapper = new QueryWrapper<>();
         // 组合查询条件
         if (teamQuery != null) {
             Long id = teamQuery.getId();
             if(id != null && id > 0) {
                 queryWrapper.eq("id", id);
+            }
+            // 搜索关键词（同时对 队伍名称 和 队伍描述 搜索）
+            String searchKeyText = teamQuery.getSearchKeyText();
+            if(StringUtils.isNotBlank(searchKeyText)) {
+                queryWrapper.and(q -> q.like("name", searchKeyText).or().like("description", searchKeyText));
             }
             String name = teamQuery.getName();
             if(StringUtils.isNotBlank(name)) {
@@ -148,19 +153,26 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
                 queryWrapper.eq("userId", userId);
             }
             Integer status = teamQuery.getStatus();
+            TeamStatusEnum statusEnum = TeamStatusEnum.getEnumByValue(status);
             // 根据状态查询
-            if(status != null && status > -1) {
-                queryWrapper.eq("status", status);
+            // 如果枚举值不存在 默认查询公开队伍
+            if(statusEnum == null) {
+                statusEnum = TeamStatusEnum.PUBLIC;
             }
+            // 只有管理员有权查看加密或未公开队伍信息
+            if(!isAdmin && !statusEnum.equals(TeamStatusEnum.PUBLIC)) {
+                throw new BusinessException(ErrorCode.NO_AUTH, "无权查看加密或未公开队伍信息");
+            }
+            queryWrapper.eq("status", statusEnum.getValue());
         }
         // 不展示已过期的队伍
         // expireTime = null or expireTime > now()
         queryWrapper.and(q -> q.lt("expireTime", new Date()).or().isNull("expireTime"));
+        // 关联查询用户信息
         List<Team> teamList = this.list(queryWrapper);
         if(CollectionUtils.isEmpty(teamList)) {
             return new ArrayList<>();
         }
-// 关联查询用户信息
 // 1. 写 SQL 查询
 // 查询队伍和创建人的信息: select * from team t left join user u on t.userId = u.id;
 // 查询队伍和已加入队伍成员的信息: select * from team t join user_team ut on t.id = ut.teamId;

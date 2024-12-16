@@ -123,12 +123,16 @@ public class TeamController {
 //    }
 
     @GetMapping("/list")
-    public BaseResponse<List<TeamUserVo>> listTeams(TeamQuery teamQuery) {
-        List<TeamUserVo> teamList = teamService.listTeams(teamQuery);
-        if(teamList == null) {
+    public BaseResponse<List<TeamUserVo>> listTeams(TeamQuery teamQuery, HttpServletRequest request) {
+        if (teamQuery == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "无查询参数");
+        }
+        boolean isAdmin = userService.isAdmin(request);
+        List<TeamUserVo> teamUserVoList = teamService.listTeams(teamQuery, isAdmin);
+        if(teamUserVoList == null) {
             throw new BusinessException(ErrorCode.NULL_ERROR);
         }
-        return ResultUtils.success(teamList);
+        return ResultUtils.success(teamUserVoList);
     }
 
     /**
