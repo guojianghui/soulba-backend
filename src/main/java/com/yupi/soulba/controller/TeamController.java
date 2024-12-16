@@ -10,6 +10,7 @@ import com.yupi.soulba.model.domain.Team;
 import com.yupi.soulba.model.domain.User;
 import com.yupi.soulba.model.dto.TeamQuery;
 import com.yupi.soulba.model.request.TeamAddRequest;
+import com.yupi.soulba.model.request.TeamJoinRequest;
 import com.yupi.soulba.model.request.TeamUpdateRequest;
 import com.yupi.soulba.model.vo.TeamUserVo;
 import com.yupi.soulba.service.TeamService;
@@ -142,5 +143,18 @@ public class TeamController {
             throw new BusinessException(ErrorCode.NULL_ERROR);
         }
         return ResultUtils.success(reaultPage);
+    }
+
+    /**
+     * 加入队伍
+     */
+    @PostMapping("/join")
+    public BaseResponse<Boolean> joinTeam(@RequestBody TeamJoinRequest teamJoinRequest, HttpServletRequest request) {
+        if(teamJoinRequest == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        User loginUser = userService.getLoginUser(request);
+        boolean joinResult = teamService.joinTeam(teamJoinRequest, loginUser);
+        return ResultUtils.success(joinResult);
     }
 }

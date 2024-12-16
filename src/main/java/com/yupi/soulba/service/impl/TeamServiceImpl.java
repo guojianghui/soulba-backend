@@ -9,6 +9,7 @@ import com.yupi.soulba.model.domain.User;
 import com.yupi.soulba.model.domain.UserTeam;
 import com.yupi.soulba.model.dto.TeamQuery;
 import com.yupi.soulba.model.enums.TeamStatusEnum;
+import com.yupi.soulba.model.request.TeamJoinRequest;
 import com.yupi.soulba.model.request.TeamUpdateRequest;
 import com.yupi.soulba.model.vo.TeamUserVo;
 import com.yupi.soulba.model.vo.UserVo;
@@ -98,7 +99,7 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
         queryWrapper.eq("userId", userId);
         long hasTeamNum = this.count(queryWrapper);
         if(hasTeamNum >= 5) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR, "创建队伍数量超过上限");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "最多创建和加入五个队伍");
         }
         // 4. 插入 队伍信息 => 队伍表
         team.setId(null);
@@ -225,15 +226,98 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
         }
         Team oldTeam = this.getById(id);
         if(oldTeam == null) {
-            throw new BusinessException(ErrorCode.NULL_ERROR, "需要更新的队伍不存在");
+            throw new BusinessException(ErrorCode.NULL_ERROR, "更新队伍不存在");
         }
         // 只允许管理员或队伍创建者修改队伍信息
         if(oldTeam.getUserId() != loginUser.getId() && !userService.isAdmin(loginUser)) {
             throw new BusinessException(ErrorCode.NO_AUTH, "无权更新队伍信息");
         }
+        // 如果更新后的队伍状态为加密 并且旧队伍信息状态不是加密
+        // （若不校验 会导致加密队伍无密码）则一定要设置密码
+        TeamStatusEnum oldTeamStatus = TeamStatusEnum.getEnumByValue(oldTeam.getStatus());
+        TeamStatusEnum newTeamStatus = TeamStatusEnum.getEnumByValue(teamUpdateRequest.getStatus());
+        if (newTeamStatus.equals(TeamStatusEnum.SECRET) && !oldTeamStatus.equals(TeamStatusEnum.SECRET)) {
+            // 判断密码是否为空
+            if(StringUtils.isBlank(teamUpdateRequest.getPassword())) {
+                throw new BusinessException(ErrorCode.PARAMS_ERROR, "加密队伍必须有密码");
+            }
+        }
         Team newTeam = new Team();
         BeanUtils.copyProperties(teamUpdateRequest, newTeam);
         return this.updateById(newTeam);
+    }
+
+    /**
+     * 加入队伍
+     * @param teamJoinRequest
+     * @param loginUser
+     * @return
+     */
+    @Override
+    public boolean joinTeam(TeamJoinRequest teamJoinRequest, User loginUser) {
+        if(teamJoinRequest == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        Long joinTeamId = teamJoinRequest.getTeamId();
+        if(joinTeamId == null || joinTeamId <= 0) {
+            throw new BusinessException(ErrorCode.NULL_ERROR, "加入队伍不存在");
+        }
+        Team joinTeam = this.getById(joinTeamId);
+        if(joinTeam == null) {
+            throw new BusinessException(ErrorCode.NULL_ERROR, "加入队伍不存在");
+        }
+        // 不能加入已过期的队伍
+        Date expireTime = joinTeam.getExpireTime();
+        if(expireTime != null && expireTime.before(new Date())) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "加入队伍已过期");
+        }
+        Integer status = joinTeam.getStatus();
+        TeamStatusEnum joinTeamStatus = TeamStatusEnum.getEnumByValue(status);
+        // 不能加入私有队伍
+        if(joinTeamStatus.equals(TeamStatusEnum.PRIVATE)) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "无法加入私有队伍");
+        }
+        // 加入加密队伍 需要密码验证通过
+        String userPassword = teamJoinRequest.getPassword();
+        String joinTeamPassword = joinTeam.getPassword();
+        if(TeamStatusEnum.SECRET.equals(joinTeamStatus)) {
+            if(StringUtils.isBlank(userPassword) || !userPassword.equals(joinTeamPassword)) {
+                throw new BusinessException(ErrorCode.PARAMS_ERROR, "密码错误");
+            }
+        }
+        // 不能加入自己创建的队伍 （暂时不做校验）
+        long userId = loginUser.getId();
+//        if(joinTeam.getUserId() == userId){
+//            throw new BusinessException(ErrorCode.PARAMS_ERROR, "无法加入自己创建的队伍");
+//        }
+        // 一个用户最多加入五个队伍
+        QueryWrapper<UserTeam> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("userId", userId);
+        long hasJoinTeamNum = userTeamService.count(queryWrapper);
+        if(hasJoinTeamNum > 5){
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "最多创建和加入五个队伍");
+        }
+        // 不能加入已满队伍
+        queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("teamId", joinTeamId);
+        long hasJoinUserNum = userTeamService.count(queryWrapper);
+        if(hasJoinUserNum >= joinTeam.getMaxNum()) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "加入队伍已满");
+        }
+        // 不能重复加入队伍
+        queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("teamId", joinTeamId);
+        queryWrapper.eq("userId", userId);
+        long flag = userTeamService.count(queryWrapper);
+        if(flag >= 1) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "不能重复加入同一队伍");
+        }
+        // 修改用户加入队伍后 用户-队伍关系表
+        UserTeam userTeam = new UserTeam();
+        userTeam.setTeamId(joinTeamId);
+        userTeam.setUserId(userId);
+        userTeam.setJoinTime(new Date());
+        return userTeamService.save(userTeam);
     }
 }
 
