@@ -2,6 +2,7 @@ package com.yupi.soulba.service;
 
 import com.yupi.soulba.model.domain.User;
 import com.baomidou.mybatisplus.extension.service.IService;
+import com.yupi.soulba.model.vo.UserVo;
 
 import javax.servlet.http.HttpServletRequest;
 import java.util.List;
@@ -81,4 +82,12 @@ public interface UserService extends IService<User> {
      boolean isAdmin(HttpServletRequest request);
 
      boolean isAdmin(User loginUser);
+
+    /**
+     * 匹配最推荐用户
+     * @param num
+     * @param loginUser
+     * @return
+     */
+    List<User> matchUsers(long num, User loginUser);
 }

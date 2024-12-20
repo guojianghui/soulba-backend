@@ -5,6 +5,8 @@ import com.yupi.soulba.model.request.PageRequest;
 import lombok.Data;
 import lombok.EqualsAndHashCode;
 
+import java.util.List;
+
 /**
  * 查询队伍列表封装类
  */
@@ -15,6 +17,11 @@ public class TeamQuery extends PageRequest {
      * id
      */
     private Long id;
+
+    /**
+     * id
+     */
+    private List<Long> idList;
 
     /**
      * 搜索关键词（同时对 队伍名称 和 队伍描述 搜索）

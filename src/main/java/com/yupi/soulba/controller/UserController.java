@@ -9,6 +9,7 @@ import com.yupi.soulba.exception.BusinessException;
 import com.yupi.soulba.model.domain.User;
 import com.yupi.soulba.model.request.UserLoginRequest;
 import com.yupi.soulba.model.request.UserRegisterRequest;
+import com.yupi.soulba.model.vo.UserVo;
 import com.yupi.soulba.service.UserService;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -16,7 +17,6 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.util.CollectionUtils;
 import org.springframework.web.bind.annotation.*;
-
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
 import java.util.List;
@@ -43,9 +43,8 @@ public class UserController {
     private RedisTemplate<String, Object> redisTemplate;
 
 
-    /**
+     /**
      * 用户注册
-     *
      * @param userRegisterRequest
      * @return
      */
@@ -68,7 +67,6 @@ public class UserController {
 
     /**
      * 用户登录
-     *
      * @param userLoginRequest
      * @param request
      * @return
@@ -88,8 +86,7 @@ public class UserController {
     }
 
     /**
-     * 用户注销
-     *
+     * 用户退出登录
      * @param request
      * @return
      */
@@ -103,8 +100,7 @@ public class UserController {
     }
 
     /**
-     * 获取当前用户
-     *
+     * 获取当前登录用户（前端请求）
      * @param request
      * @return
      */
@@ -122,8 +118,12 @@ public class UserController {
         return ResultUtils.success(safetyUser);
     }
 
-    // https://yupi.icu/
-
+    /**
+     * 搜索用户列表
+     * @param username
+     * @param request
+     * @return
+     */
     @GetMapping("/search")
     public BaseResponse<List<User>> searchUsers(String username, HttpServletRequest request) {
         if (!userService.isAdmin(request)) {
@@ -138,6 +138,11 @@ public class UserController {
         return ResultUtils.success(list);
     }
 
+    /**
+     * 通过标签搜索用户列表
+     * @param tagNameList
+     * @return
+     */
     @GetMapping("/search/tags")
     public BaseResponse<List<User>> searchUsersByTags(@RequestParam(required = false) List<String> tagNameList) {
         if(CollectionUtils.isEmpty(tagNameList)) {
@@ -146,19 +151,28 @@ public class UserController {
         List<User> userList = userService.searchUsersByTags(tagNameList);
         return ResultUtils.success(userList);
     }
-    
+
+    /**
+     * 主页推荐用户
+     * @param pageSize
+     * @param pageNum
+     * @param request
+     * @return
+     */
     @GetMapping("/recommend")
     public BaseResponse<Page<User>> recommendUsers(long pageSize, long pageNum, HttpServletRequest request) {
         ValueOperations<String, Object> redisValueOperations = redisTemplate.opsForValue();
         User loginUser = userService.getLoginUser(request);
-        //如果有缓存，直接读缓存
+        // 如果有缓存，直接读缓存
         String redisKey = String.format("soulBa:user:recommend:%s", loginUser.getId());
         Page<User> userPageList = (Page<User>) redisValueOperations.get(redisKey);
         if(userPageList != null){
             return ResultUtils.success(userPageList);
         }
-        //redis没有缓存，查数据库，并把数据存入缓存
+        // redis没有缓存，查数据库，并把数据存入缓存
         QueryWrapper<User> queryWrapper = new QueryWrapper<>();
+        // 去掉当前登录用户
+        queryWrapper.ne("id", loginUser.getId());
         userPageList = userService.page(new Page<>(pageNum, pageSize),queryWrapper);
         try {
             redisValueOperations.set(redisKey, userPageList, 30000, TimeUnit.MILLISECONDS);
@@ -167,7 +181,28 @@ public class UserController {
         }
         return ResultUtils.success(userPageList);
     }
+
+    /**
+     * 匹配最推荐用户
+     * @param num
+     * @param request
+     * @return
+     */
+    @GetMapping("/match")
+    public BaseResponse<List<User>> matchUsers(long num, HttpServletRequest request) {
+        if(num <= 0 || num >20) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "匹配数量参数有误");
+        }
+        User loginUser = userService.getLoginUser(request);
+        return ResultUtils.success(userService.matchUsers(num, loginUser));
+    }
     
+    /**
+     * 修改用户信息
+     * @param user
+     * @param request
+     * @return
+     */
     @PostMapping("/update")
     public BaseResponse<Integer> updateUser(@RequestBody User user, HttpServletRequest request){
         //校验参数是否为空
@@ -180,7 +215,7 @@ public class UserController {
     }
 
     /**
-     * 获取当前登录用户信息
+     * 获取当前登录（非前端）
      * @param request
      * @return
      */
@@ -188,8 +223,13 @@ public class UserController {
     public User getLoginUser(HttpServletRequest request){
         return userService.getLoginUser(request);
     }
-    
-    
+
+    /**
+     * 根据id删除用户
+     * @param id
+     * @param request
+     * @return
+     */
     @PostMapping("/delete")
     public BaseResponse<Boolean> deleteUser(@RequestBody long id, HttpServletRequest request) {
         if (!userService.isAdmin(request)) {

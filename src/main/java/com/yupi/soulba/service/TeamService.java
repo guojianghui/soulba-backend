@@ -4,6 +4,7 @@ import com.yupi.soulba.model.domain.Team;
 import com.baomidou.mybatisplus.extension.service.IService;
 import com.yupi.soulba.model.domain.User;
 import com.yupi.soulba.model.dto.TeamQuery;
+import com.yupi.soulba.model.request.TeamDisbandRequest;
 import com.yupi.soulba.model.request.TeamJoinRequest;
 import com.yupi.soulba.model.request.TeamQuitRequest;
 import com.yupi.soulba.model.request.TeamUpdateRequest;
@@ -25,6 +26,14 @@ public interface TeamService extends IService<Team> {
      * @return
      */
     long addTeam(Team team, User loginUser);
+    
+    /**
+     * 解散队伍
+     * @param teamDisbandRequest
+     * @param loginUser
+     * @return
+     */
+    boolean disbandTeam(TeamDisbandRequest teamDisbandRequest, User loginUser);
 
     /**
      * 搜索队伍

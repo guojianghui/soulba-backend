@@ -7,8 +7,11 @@ import com.google.gson.reflect.TypeToken;
 import com.yupi.soulba.common.ErrorCode;
 import com.yupi.soulba.exception.BusinessException;
 import com.yupi.soulba.model.domain.User;
+import com.yupi.soulba.model.vo.UserVo;
 import com.yupi.soulba.service.UserService;
 import com.yupi.soulba.mapper.UserMapper;
+import com.yupi.soulba.utils.AlgorithmUtils;
+import javafx.util.Pair;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.stereotype.Service;
@@ -16,13 +19,11 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.util.DigestUtils;
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Optional;
-import java.util.Set;
+import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static com.yupi.soulba.contant.UserConstant.ADMIN_ROLE;
 import static com.yupi.soulba.contant.UserConstant.USER_LOGIN_STATE;
@@ -39,9 +40,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
 
     @Resource
     private UserMapper userMapper;
-
-    // https://www.code-nav.cn/
-
+    
     /**
      * 盐值，混淆密码
      */
@@ -109,10 +108,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         return user.getId();
     }
     
-
     /**
      * 用户登录
-     *
      * @param userAccount  用户账户
      * @param userPassword 用户密码
      * @param request
@@ -157,7 +154,6 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
 
     /**
      * 用户脱敏
-     *
      * @param originUser
      * @return
      */
@@ -183,8 +179,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
     }
 
     /**
-     * 用户注销
-     *
+     * 退出登录
      * @param request
      */
     @Override
@@ -195,7 +190,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
     }
 
     /**
-     * 根据标签搜索用户
+     * 根据标签搜索用户列表
      * @param tagNameList 用户要拥有的标签
      * @return
      */
@@ -270,7 +265,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
     }
 
     /**
-     * 是否为管理员
+     * 是否为管理员（传入前端请求判断）
      *
      * @param request
      * @return
@@ -284,7 +279,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
     }
     
     /**
-     * 是否为管理员
+     * 是否为管理员（传入当前登录用户判断）
      *
      * @param loginUser
      * @return
@@ -293,8 +288,78 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
     public boolean isAdmin(User loginUser) {
         return loginUser != null && loginUser.getUserRole() == ADMIN_ROLE;
     }
-    
 
+    /**
+     * 匹配最推荐用户
+     * @param num
+     * @param loginUser
+     * @return
+     */
+    @Override
+    public List<User> matchUsers(long num, User loginUser) {
+        // 查询出所有用户（过滤掉标签为空的用户/过滤掉不需要的数据）
+        QueryWrapper<User> queryWrapper = new QueryWrapper<>();
+        // 过滤掉不需要的数据 提升查询性能
+        queryWrapper.select("id", "tags");
+        // 过滤掉标签为空的用户 提升查询性能
+        queryWrapper.isNotNull("tags");
+        List<User> filterUserList = this.list(queryWrapper);
+        String tags = loginUser.getTags();
+        Gson gson = new Gson();
+        List<String> tagList = gson.fromJson(tags, new TypeToken<List<String>>() {
+        }.getType());
+//  key:用户列表下标 => value:相似度
+//  SortedMap<Integer, Long> indexDistanceMap = new TreeMap<>(Comparator.comparingInt(a -> a));
+        List<Pair<User, Long>> userScoreList = new ArrayList<>();
+        // 依次计算用户的相似度 并放入 userScoreList
+        for (int i = 0; i < filterUserList.size(); i++) {
+            User user = filterUserList.get(i);
+            String userTags = user.getTags();
+            // 无标签或者是当前用户自己不需要判断
+            if(StringUtils.isBlank(userTags) || user.getId() == loginUser.getId()) {
+                continue;
+            }
+            List<String> userTagList = gson.fromJson(userTags, new TypeToken<List<String>>() {
+            }.getType());
+            // 计算分数
+            long score = AlgorithmUtils.minDistanceForTwoTagList(tagList, userTagList);
+            // 循环放入 userScoreList
+            userScoreList.add(new Pair<>(user, score));
+        }
+// 获取分数最高对应的下标列表
+// List<Integer> maxDistanceIndexList = indexDistanceMap.keySet().stream()
+// .limit(num).collect(Collectors.toList());
+        // 自定义排序 根据Value（对应编辑距离）升序 取前num个最匹配用户
+        List<Pair<User, Long>> topUserPairList = userScoreList.stream()
+                .sorted((a, b) -> (int)(a.getValue() - b.getValue()))
+                .limit(num).collect(Collectors.toList());
+        // 获取排行前几的用户id列表 相似度递减排序 记录正确排序的列表
+        List<Long> trueUserIdList = topUserPairList.stream()
+                .map(pair -> pair.getKey().getId())
+                .collect(Collectors.toList());
+        // 前面查询为了性能 过滤掉不需要的字段 需要重新查回来才能返回给前端
+        QueryWrapper<User> topUserIdQueryWrapper = new QueryWrapper<>();
+        // 根据id列表查询对应top用户
+        topUserIdQueryWrapper.in("id", trueUserIdList);
+        // topUserIdQueryWrapper.in 导致查询结果混乱 
+        // Map和userIdList把顺序重新排好
+        //     user1        ,       user2        ,       user3
+        // 1 => userList1   ;   2 => userList2   ;   3 => userList3
+        // userList.index(0) 即为 user
+        Map<Long, List<User>> topUserListUserMap = this.list(topUserIdQueryWrapper)
+                .stream()
+                // 用户脱敏
+                .map(user -> getSafetyUser(user))
+                // 根据用户id分组
+                .collect(Collectors.groupingBy(User::getId));
+        List<User> topUserList = new ArrayList<>();
+        // 遍历正确排序的列表 从map中依次取值 得到完整且脱敏的最匹配用户列表
+        for (Long userId : trueUserIdList) {
+            topUserList.add(topUserListUserMap.get(userId).get(0));
+        }
+        return topUserList;
+    }
+    
     /**
      * 根据标签搜索用户 SQL查询版
      * @param tagNameList 用户要拥有的标签

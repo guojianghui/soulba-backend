@@ -8,20 +8,24 @@ import com.yupi.soulba.common.ResultUtils;
 import com.yupi.soulba.exception.BusinessException;
 import com.yupi.soulba.model.domain.Team;
 import com.yupi.soulba.model.domain.User;
+import com.yupi.soulba.model.domain.UserTeam;
 import com.yupi.soulba.model.dto.TeamQuery;
-import com.yupi.soulba.model.request.TeamAddRequest;
-import com.yupi.soulba.model.request.TeamJoinRequest;
-import com.yupi.soulba.model.request.TeamQuitRequest;
-import com.yupi.soulba.model.request.TeamUpdateRequest;
+import com.yupi.soulba.model.request.*;
 import com.yupi.soulba.model.vo.TeamUserVo;
 import com.yupi.soulba.service.TeamService;
 import com.yupi.soulba.service.UserService;
+import com.yupi.soulba.service.UserTeamService;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.beans.BeanUtils;
 import org.springframework.web.bind.annotation.*;
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * 队伍接口
@@ -39,6 +43,9 @@ public class TeamController {
 
     @Resource
     private TeamService teamService;
+    
+    @Resource
+    private UserTeamService userTeamService;
 
     /**
      * 新增队伍
@@ -53,22 +60,21 @@ public class TeamController {
         long teamId = teamService.addTeam(team, loginUser);
         return ResultUtils.success(teamId);
     }
-    
+
     /**
-     * 删除队伍
-     * @param id
+     * 解散队伍
+     * @param teamDisbandRequest
+     * @param request
      * @return
      */
-    @PostMapping("/delete")
-    public BaseResponse<Boolean> deleteTeam(@RequestBody long id){
-        if(id <= 0){
+    @PostMapping("/disband")
+    public BaseResponse<Boolean> disbandTeam(@RequestBody TeamDisbandRequest teamDisbandRequest, HttpServletRequest request) {
+        if(teamDisbandRequest == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
         }
-        boolean result = teamService.removeById(id);
-        if(!result) {
-            throw new BusinessException(ErrorCode.SYSTEM_ERROR, "删除失败");
-        }
-        return ResultUtils.success(true);
+        User loginUser = userService.getLoginUser(request);
+        boolean disbandResult = teamService.disbandTeam(teamDisbandRequest, loginUser);
+        return ResultUtils.success(disbandResult);
     }
 
     /**
@@ -118,13 +124,47 @@ public class TeamController {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "无查询参数");
         }
         boolean isAdmin = userService.isAdmin(request);
+        // 1、查询用户队伍列表
         List<TeamUserVo> teamUserVoList = teamService.listTeams(teamQuery, isAdmin);
-        if(teamUserVoList == null) {
-            throw new BusinessException(ErrorCode.NULL_ERROR);
-        }
+        final List<Long> teamUserVoIdList = teamUserVoList
+                .stream()
+                .map(TeamUserVo::getId)
+                .collect(Collectors.toList());
+        // 2、判断用户是否已经加入队伍（前端判断 "加入队伍" 显隐）
+        QueryWrapper<UserTeam> userTeamQueryWrapper = new QueryWrapper<>();
+        try {
+            User loginUser = userService.getLoginUser(request);
+            userTeamQueryWrapper.eq("userId", loginUser.getId());
+            userTeamQueryWrapper.in("teamId", teamUserVoIdList);
+            // 已加入的队伍列表
+            List<UserTeam> userTeamList = userTeamService.list(userTeamQueryWrapper);
+            // 已加入的队伍id集合
+            Set<Long> hasJoinTeamIdSet = userTeamList
+                    .stream()
+                    .map(UserTeam::getTeamId)
+                    .collect(Collectors.toSet());
+            teamUserVoList.forEach(team -> {
+                boolean hasJoin = hasJoinTeamIdSet.contains(team.getId());
+                team.setHasJoin(hasJoin);
+            });
+        } catch (Exception e){}
+        // 3、查询每个队伍的已加入用户数
+        QueryWrapper<UserTeam> userTeamJoinQueryWrapper = new QueryWrapper<>();
+        userTeamJoinQueryWrapper.in("teamId", teamUserVoIdList);
+        List<UserTeam> userTeamList = userTeamService.list(userTeamJoinQueryWrapper);
+        // 队伍id => 一条或多条用户队伍列表（即该队伍已加入用户数）
+        Map<Long, List<UserTeam>> groupByTeamIdUserTeamMap = userTeamList
+                .stream().collect(Collectors.groupingBy(UserTeam::getTeamId));
+        // 依次获得并赋值
+        teamUserVoList.forEach(team -> {
+            int hasJoinNum = groupByTeamIdUserTeamMap
+                    .getOrDefault(team.getId(), new ArrayList<>()).size();
+            team.setHasJoinNum(hasJoinNum);
+        });
         return ResultUtils.success(teamUserVoList);
     }
 
+    // todo 优化查询分页
     /**
      * 分页获取队伍列表
      * @param teamQuery
@@ -173,5 +213,58 @@ public class TeamController {
         User loginUser = userService.getLoginUser(request);
         boolean quitResult = teamService.quitTeam(teamQuitRequest, loginUser);
         return ResultUtils.success(quitResult);
+    }
+
+    /**
+     * 获取当前用户为队长的队伍列表
+     * @param teamQuery
+     * @return
+     */
+    @GetMapping("/list/my/lead")
+    public BaseResponse<List<TeamUserVo>> listMyLeadTeams(TeamQuery teamQuery, HttpServletRequest request) {
+        if (teamQuery == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "无查询参数");
+        }
+        User loginUser = userService.getLoginUser(request);
+        teamQuery.setUserId(loginUser.getId());
+        List<TeamUserVo> teamUserVoList = teamService.listTeams(teamQuery, true);
+        if(teamUserVoList == null) {
+            throw new BusinessException(ErrorCode.NULL_ERROR);
+        }
+        return ResultUtils.success(teamUserVoList);
+    }
+
+    /**
+     * 获取当前用户加入的队伍列表
+     * @param teamQuery
+     * @return
+     */
+    @GetMapping("/list/my/join")
+    public BaseResponse<List<TeamUserVo>> listMyJoinTeams(TeamQuery teamQuery, HttpServletRequest request) {
+        if (teamQuery == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "无查询参数");
+        }
+        User loginUser = userService.getLoginUser(request);
+        QueryWrapper<UserTeam> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("userId", loginUser.getId());
+        List<UserTeam> userTeamList = userTeamService.list(queryWrapper);
+        // 取出不重复的 teamIdList
+        Map<Long, List<UserTeam>> listMap = userTeamList.stream()
+                .collect(Collectors.groupingBy(UserTeam::getTeamId));
+        List<Long> teamIdList = new ArrayList<>(listMap.keySet());
+        List<TeamUserVo> teamUserVoList = new ArrayList<>();
+        // 因为listTeams方法如果查询条件为空,默认查询所有队伍 
+        // listMyJoinTeams方法需要没有加入队伍时显示数据为空
+        // 所以直接返回空集合 避免查询所有队伍
+        if(CollectionUtils.isEmpty(teamIdList)) {
+            teamUserVoList.clear();
+            return ResultUtils.success(teamUserVoList);
+        }
+        teamQuery.setIdList(teamIdList);
+        teamUserVoList = teamService.listTeams(teamQuery, true);
+        if(teamUserVoList == null) {
+            throw new BusinessException(ErrorCode.NULL_ERROR);
+        }
+        return ResultUtils.success(teamUserVoList);
     }
 }

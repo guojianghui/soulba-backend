@@ -1,6 +1,7 @@
 package com.yupi.soulba.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.yupi.soulba.common.ErrorCode;
 import com.yupi.soulba.exception.BusinessException;
@@ -9,6 +10,7 @@ import com.yupi.soulba.model.domain.User;
 import com.yupi.soulba.model.domain.UserTeam;
 import com.yupi.soulba.model.dto.TeamQuery;
 import com.yupi.soulba.model.enums.TeamStatusEnum;
+import com.yupi.soulba.model.request.TeamDisbandRequest;
 import com.yupi.soulba.model.request.TeamJoinRequest;
 import com.yupi.soulba.model.request.TeamQuitRequest;
 import com.yupi.soulba.model.request.TeamUpdateRequest;
@@ -20,7 +22,10 @@ import com.yupi.soulba.service.UserService;
 import com.yupi.soulba.service.UserTeamService;
 import org.apache.commons.collections4.CollectionUtils;
 import org.apache.commons.lang3.StringUtils;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.beans.BeanUtils;
+import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import javax.annotation.Resource;
@@ -28,6 +33,7 @@ import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
 /**
 * @author 过江辉
@@ -42,6 +48,9 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
     
     @Resource
     private UserService userService;
+    
+    @Resource
+    private RedissonClient redissonClient;
 
     /**
      * 创建队伍
@@ -125,6 +134,40 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
     }
 
     /**
+     * 解散队伍
+     * @param teamDisbandRequest
+     * @param loginUser
+     * @return
+     */
+    @Override
+    @Transactional(rollbackFor = Exception.class)
+    public boolean disbandTeam(TeamDisbandRequest teamDisbandRequest, User loginUser) {
+        if(teamDisbandRequest == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        Long disbandTeamId = teamDisbandRequest.getTeamId();
+        if(disbandTeamId == null || disbandTeamId <= 0) {
+            throw new BusinessException(ErrorCode.NULL_ERROR, "解散队伍不存在");
+        }
+        QueryWrapper<Team> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("id", disbandTeamId);
+        Team disbandTeam = this.getById(disbandTeamId);
+        if(disbandTeam == null) {
+            throw new BusinessException(ErrorCode.NULL_ERROR, "解散队伍不存在");
+        }
+        // 只有管理员或队长有权解散队伍
+        if(!(disbandTeam.getUserId().equals(loginUser.getId()) || userService.isAdmin(loginUser))) {
+            throw new BusinessException(ErrorCode.NO_AUTH, "无权解散队伍");
+        }
+        // 删除用户队伍表关系数据
+        this.removeUserTeamDataByTeamId(disbandTeamId);
+        // 删除队伍
+        QueryWrapper<Team> removeTeamQueryWrapper = new QueryWrapper<>();
+        removeTeamQueryWrapper.eq("id", disbandTeamId);
+        return this.remove(removeTeamQueryWrapper);
+    }
+
+    /**
      * 搜索队伍
      * @param teamQuery
      * @return
@@ -137,6 +180,10 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
             Long id = teamQuery.getId();
             if(id != null && id > 0) {
                 queryWrapper.eq("id", id);
+            }
+            List<Long> teamIdList = teamQuery.getIdList();
+            if(CollectionUtils.isNotEmpty(teamIdList)) {
+                queryWrapper.in("id", teamIdList);
             }
             // 搜索关键词（同时对 队伍名称 和 队伍描述 搜索）
             String searchKeyText = teamQuery.getSearchKeyText();
@@ -168,9 +215,9 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
             if(statusEnum == null) {
                 statusEnum = TeamStatusEnum.PUBLIC;
             }
-            // 只有管理员有权查看加密或未公开队伍信息
-            if(!isAdmin && !statusEnum.equals(TeamStatusEnum.PUBLIC)) {
-                throw new BusinessException(ErrorCode.NO_AUTH, "无权查看加密或未公开队伍信息");
+            // 只有管理员有权查看私有队伍信息
+            if(!isAdmin && statusEnum.equals(TeamStatusEnum.PRIVATE)) {
+                throw new BusinessException(ErrorCode.NO_AUTH, "无权查看私有队伍信息");
             }
             queryWrapper.eq("status", statusEnum.getValue());
         }
@@ -209,7 +256,7 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
         }
         return teamUserVoList;
     }
-
+    
     /**
      * 更新队伍
      * @param teamUpdateRequest
@@ -217,6 +264,7 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
      * @return
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean updateTeam(TeamUpdateRequest teamUpdateRequest, User loginUser) {
         if(teamUpdateRequest == null){
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
@@ -255,6 +303,7 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
      * @return
      */
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public boolean joinTeam(TeamJoinRequest teamJoinRequest, User loginUser) {
         if(teamJoinRequest == null) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR);
@@ -286,37 +335,57 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
                 throw new BusinessException(ErrorCode.PARAMS_ERROR, "密码错误");
             }
         }
-        // 不能加入自己创建的队伍 （暂时不做校验）
-        long userId = loginUser.getId();
-//        if(joinTeam.getUserId() == userId){
-//            throw new BusinessException(ErrorCode.PARAMS_ERROR, "无法加入自己创建的队伍");
-//        }
         // 一个用户最多加入五个队伍
-        QueryWrapper<UserTeam> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("userId", userId);
-        long hasJoinTeamNum = userTeamService.count(queryWrapper);
-        if(hasJoinTeamNum > 5){
-            throw new BusinessException(ErrorCode.PARAMS_ERROR, "最多创建和加入五个队伍");
+        // 加锁：既要锁队伍id（一个队伍不能被同时加入多次）
+        //      又要锁用户id（一个用户不能被同时加入多个队伍）
+        // 创建分布式锁
+        RLock lock = redissonClient.getLock("soulBa:joinTeam:lock");
+        long userId = loginUser.getId();
+        try {
+            // 只有一个线程能获取到锁 抢到锁后执行业务逻辑
+            while(true){
+                if(lock.tryLock(0, -1, TimeUnit.MILLISECONDS)){
+                    System.out.println("getLock: " + Thread.currentThread().getId());
+                    QueryWrapper<UserTeam> queryWrapper = new QueryWrapper<>();
+                    queryWrapper.eq("userId", userId);
+                    long hasJoinTeamNum = userTeamService.count(queryWrapper);
+                    if(hasJoinTeamNum > 5){
+                        throw new BusinessException(ErrorCode.PARAMS_ERROR, "最多创建和加入五个队伍");
+                    }
+                    // 不能加入已满队伍
+                    long hasJoinUserNum = this.getTeamUserNumByTeamId(joinTeamId);
+                    if(hasJoinUserNum >= joinTeam.getMaxNum()) {
+                        throw new BusinessException(ErrorCode.PARAMS_ERROR, "加入队伍已满");
+                    }
+                    // 不能重复加入队伍
+                    queryWrapper = new QueryWrapper<>();
+                    queryWrapper.eq("teamId", joinTeamId);
+                    queryWrapper.eq("userId", userId);
+                    long flag = userTeamService.count(queryWrapper);
+                    if(flag >= 1) {
+                        throw new BusinessException(ErrorCode.PARAMS_ERROR, "已加入该队伍");
+                    }
+                    // 更新用户队伍关系数据
+                    UserTeam userTeam = new UserTeam();
+                    userTeam.setTeamId(joinTeamId);
+                    userTeam.setUserId(userId);
+                    userTeam.setJoinTime(new Date());
+                    return userTeamService.save(userTeam);
+                }
+            }
+        } catch (InterruptedException e) {
+            log.error("joinTeam error", e);
+            return false;
+        } finally {
+            /**
+             * 这段代码一定要放进 finally ！！！
+             */
+            // 只能释放自己的锁
+            if(lock.isHeldByCurrentThread()){
+                System.out.println("unlock: " + Thread.currentThread().getId());
+                lock.unlock();
+            }
         }
-        // 不能加入已满队伍
-        long hasJoinUserNum = this.getTeamUserNumByTeamId(joinTeamId);
-        if(hasJoinUserNum >= joinTeam.getMaxNum()) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR, "加入队伍已满");
-        }
-        // 不能重复加入队伍
-        queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("teamId", joinTeamId);
-        queryWrapper.eq("userId", userId);
-        long flag = userTeamService.count(queryWrapper);
-        if(flag >= 1) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR, "不能重复加入同一队伍");
-        }
-        // 修改用户加入队伍后 用户-队伍关系表
-        UserTeam userTeam = new UserTeam();
-        userTeam.setTeamId(joinTeamId);
-        userTeam.setUserId(userId);
-        userTeam.setJoinTime(new Date());
-        return userTeamService.save(userTeam);
     }
 
     /**
@@ -352,17 +421,11 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
         long hasJoinUserNum = this.getTeamUserNumByTeamId(quitTeamId);
         if(hasJoinUserNum == 1) {
             // 删除队伍和队伍与用户的关系数据
-            QueryWrapper<UserTeam> removeUserTeamQueryWrapper = new QueryWrapper<>();
-            removeUserTeamQueryWrapper.eq("teamId", quitTeamId);
-            userTeamService.remove(removeUserTeamQueryWrapper);
+            this.removeUserTeamDataByTeamId(quitTeamId);
             // 删除队伍
             QueryWrapper<Team> removeTeamQueryWrapper = new QueryWrapper<>();
             removeTeamQueryWrapper.eq("id", quitTeamId);
-            boolean removeResult = this.remove(removeTeamQueryWrapper);
-            if(!removeResult) {
-                throw new BusinessException(ErrorCode.SYSTEM_ERROR, "解散队伍失败 系统错误");
-            }
-            return removeResult;
+            return this.remove(removeTeamQueryWrapper);
         }
         // 如果退出用户是队长(创建人) 将队长权限顺位给最早加入的队员
         if(quitTeam.getUserId() == userId) {
@@ -386,7 +449,6 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
         }
         // 移除用户队伍表数据
         return userTeamService.remove(queryWrapper);
-         
     }
 
     /**
@@ -398,6 +460,17 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
         QueryWrapper<UserTeam> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("teamId", teamId);
         return userTeamService.count(queryWrapper);
+    }
+
+    /**
+     * 根据队伍Id删除用户队伍表数据
+     *
+     * @param teamId
+     */
+    private void removeUserTeamDataByTeamId (Long teamId) {
+        QueryWrapper<UserTeam> removeUserTeamQueryWrapper = new QueryWrapper<>();
+        removeUserTeamQueryWrapper.eq("teamId", teamId);
+        userTeamService.remove(removeUserTeamQueryWrapper);
     }
 }
 
