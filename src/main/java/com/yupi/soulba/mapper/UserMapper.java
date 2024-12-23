@@ -5,9 +5,6 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 
 /**
  * 用户 Mapper
- *
- * 
- * @from 
  */
 public interface UserMapper extends BaseMapper<User> {
 

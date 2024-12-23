@@ -1,10 +1,10 @@
 package com.yupi.soulba.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.yupi.soulba.common.ErrorCode;
 import com.yupi.soulba.exception.BusinessException;
+import com.yupi.soulba.mapper.TeamMapper;
 import com.yupi.soulba.model.domain.Team;
 import com.yupi.soulba.model.domain.User;
 import com.yupi.soulba.model.domain.UserTeam;
@@ -17,7 +17,6 @@ import com.yupi.soulba.model.request.TeamUpdateRequest;
 import com.yupi.soulba.model.vo.TeamUserVo;
 import com.yupi.soulba.model.vo.UserVo;
 import com.yupi.soulba.service.TeamService;
-import com.yupi.soulba.mapper.TeamMapper;
 import com.yupi.soulba.service.UserService;
 import com.yupi.soulba.service.UserTeamService;
 import org.apache.commons.collections4.CollectionUtils;
@@ -25,14 +24,10 @@ import org.apache.commons.lang3.StringUtils;
 import org.redisson.api.RLock;
 import org.redisson.api.RedissonClient;
 import org.springframework.beans.BeanUtils;
-import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import javax.annotation.Resource;
-import java.util.ArrayList;
-import java.util.Date;
-import java.util.List;
-import java.util.Optional;
+import java.util.*;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -69,11 +64,11 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
         if(loginUser == null) {
             throw new BusinessException(ErrorCode.NOT_LOGIN);
         }
-        final long userId = loginUser.getId();
+        long userId = loginUser.getId();
         // 3. 校验信息
-        //    1. 队伍人数 > 1 且 <= 20
+        //    1. 队伍人数 > 1 且 <= 10
         int maxNum = Optional.ofNullable(team.getMaxNum()).orElse(0);
-        if (maxNum < 1 || maxNum > 20) {
+        if (maxNum < 1 || maxNum > 10) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "队伍人数不满足创建要求");
         }
         //    2. 队伍名长度 <= 20
@@ -100,16 +95,18 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
         }
         //    6. 过期时间 > 当前时间
         Date expireTime = team.getExpireTime();
-        if(new Date().after(expireTime)) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR, "过期时间早于当前时间");
+        if(expireTime != null) {
+            if(new Date().after(expireTime)) {
+                throw new BusinessException(ErrorCode.PARAMS_ERROR, "过期时间早于当前时间");
+            }
         }
-        //    7. 用户最多创建五个队伍
-        //    todo 有bug 如果同时创建100个队伍？
-        QueryWrapper<Team> queryWrapper = new QueryWrapper<>();
+        //    7. 用户最多创建或加入六个队伍
+        //    todo 分布式锁 如果同时创建100个队伍？
+        QueryWrapper<UserTeam> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("userId", userId);
-        long hasTeamNum = this.count(queryWrapper);
-        if(hasTeamNum >= 5) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR, "最多创建和加入五个队伍");
+        long hasTeamNum = userTeamService.count(queryWrapper);
+        if(hasTeamNum >= 6) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "最多创建和加入六个队伍");
         }
         // 4. 插入 队伍信息 => 队伍表
         team.setId(null);
@@ -210,21 +207,26 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
             }
             Integer status = teamQuery.getStatus();
             TeamStatusEnum statusEnum = TeamStatusEnum.getEnumByValue(status);
-            // 根据状态查询
-            // 如果枚举值不存在 默认查询公开队伍
-            if(statusEnum == null) {
-                statusEnum = TeamStatusEnum.PUBLIC;
+            Integer[] statusArray = teamQuery.getStatusArray();
+            // 根据状态查询 首先判断状态数组
+            // 如果状态数组有值 优先根据状态数组查询
+            if(statusArray != null) {
+                queryWrapper.in("status", statusArray);
+            } else {
+                // 状态数组为空 再判断枚举值
+                // 如果枚举值不存在 默认查询所有队伍
+                if(statusEnum == null) {
+                    List<Integer> statusValueList = Arrays.asList(0, 1, 2);
+                    queryWrapper.in("status", statusValueList);
+                } else {
+                    // 如果枚举值存在 按照前端要求查询的状态查询
+                    queryWrapper.eq("status", statusEnum.getValue());
+                }
             }
-            // 只有管理员有权查看私有队伍信息
-            if(!isAdmin && statusEnum.equals(TeamStatusEnum.PRIVATE)) {
-                throw new BusinessException(ErrorCode.NO_AUTH, "无权查看私有队伍信息");
-            }
-            queryWrapper.eq("status", statusEnum.getValue());
         }
         // 不展示已过期的队伍
         // expireTime = null or expireTime > now()
         queryWrapper.and(q -> q.gt("expireTime", new Date()).or().isNull("expireTime"));
-        // 关联查询用户信息
         List<Team> teamList = this.list(queryWrapper);
         if(CollectionUtils.isEmpty(teamList)) {
             return new ArrayList<>();
@@ -349,8 +351,8 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
                     QueryWrapper<UserTeam> queryWrapper = new QueryWrapper<>();
                     queryWrapper.eq("userId", userId);
                     long hasJoinTeamNum = userTeamService.count(queryWrapper);
-                    if(hasJoinTeamNum > 5){
-                        throw new BusinessException(ErrorCode.PARAMS_ERROR, "最多创建和加入五个队伍");
+                    if(hasJoinTeamNum >= 6){
+                        throw new BusinessException(ErrorCode.PARAMS_ERROR, "最多创建或加入六个队伍");
                     }
                     // 不能加入已满队伍
                     long hasJoinUserNum = this.getTeamUserNumByTeamId(joinTeamId);

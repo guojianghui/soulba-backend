@@ -2,7 +2,6 @@ package com.yupi.soulba.service;
 
 import com.yupi.soulba.model.domain.User;
 import com.baomidou.mybatisplus.extension.service.IService;
-import com.yupi.soulba.model.vo.UserVo;
 
 import javax.servlet.http.HttpServletRequest;
 import java.util.List;
@@ -10,8 +9,7 @@ import java.util.List;
 /**
  * 用户服务
  *
- * @author <a href="https://github.com/liyupi">黄云杰、过江辉</a>
- * @from <a href="https://yupi.icu">编程导航知识星球</a>
+ * @author 黄云杰、过江辉
  */
 public interface UserService extends IService<User> {
 
@@ -90,4 +88,13 @@ public interface UserService extends IService<User> {
      * @return
      */
     List<User> matchUsers(long num, User loginUser);
+
+    /**
+     * 根据用户id修改标签
+     *
+     * @param updateTags
+     * @param userId
+     * @return
+     */
+    int updateTagByUserId(String updateTags, long userId);
 }

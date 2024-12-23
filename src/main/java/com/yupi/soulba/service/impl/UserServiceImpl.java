@@ -7,7 +7,6 @@ import com.google.gson.reflect.TypeToken;
 import com.yupi.soulba.common.ErrorCode;
 import com.yupi.soulba.exception.BusinessException;
 import com.yupi.soulba.model.domain.User;
-import com.yupi.soulba.model.vo.UserVo;
 import com.yupi.soulba.service.UserService;
 import com.yupi.soulba.mapper.UserMapper;
 import com.yupi.soulba.utils.AlgorithmUtils;
@@ -23,7 +22,6 @@ import java.util.*;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 import static com.yupi.soulba.contant.UserConstant.ADMIN_ROLE;
 import static com.yupi.soulba.contant.UserConstant.USER_LOGIN_STATE;
@@ -67,9 +65,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         if (userPassword.length() < 8 || checkPassword.length() < 8) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "用户密码过短");
         }
-        if (planetCode.length() > 5) {
+        if (planetCode.length() > 10) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "星球编号过长");
         }
+        
         // 账户不能包含特殊字符
         String validPattern = "[`~!@#$%^&*()+=|{}':;',\\\\[\\\\].<>/?~！@#￥%……&*（）——+|{}【】‘；：”“’。，、？]";
         Matcher matcher = Pattern.compile(validPattern).matcher(userAccount);
@@ -78,7 +77,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         }
         // 密码和校验密码相同
         if (!userPassword.equals(checkPassword)) {
-            return -1;
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "两次输入的密码不一致");
         }
         // 账户不能重复
         QueryWrapper<User> queryWrapper = new QueryWrapper<>();
@@ -92,7 +91,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         queryWrapper.eq("planetCode", planetCode);
         count = userMapper.selectCount(queryWrapper);
         if (count > 0) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR, "编号重复");
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "星球编号重复");
         }
         // 2. 加密
         String encryptPassword = DigestUtils.md5DigestAsHex((SALT + userPassword).getBytes());
@@ -245,7 +244,26 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
             throw new BusinessException(ErrorCode.NULL_ERROR);
         }
         return userMapper.updateById(user);
-        
+    }
+
+    /**
+     * 根据用户id更新标签
+     *
+     * @param updateTags
+     * @param userId
+     * @return
+     */
+    @Override
+    public int updateTagByUserId(String updateTags, long userId) {
+        if(userId <= 0) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        User oldUser = userMapper.selectById(userId);
+        if(oldUser == null){
+            throw new BusinessException(ErrorCode.NULL_ERROR);
+        }
+        oldUser.setTags(updateTags);
+        return userMapper.updateById(oldUser);
     }
 
     /**
@@ -359,7 +377,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         }
         return topUserList;
     }
-    
+
     /**
      * 根据标签搜索用户 SQL查询版
      * @param tagNameList 用户要拥有的标签

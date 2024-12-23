@@ -228,9 +228,40 @@ public class TeamController {
         User loginUser = userService.getLoginUser(request);
         teamQuery.setUserId(loginUser.getId());
         List<TeamUserVo> teamUserVoList = teamService.listTeams(teamQuery, true);
-        if(teamUserVoList == null) {
-            throw new BusinessException(ErrorCode.NULL_ERROR);
-        }
+        final List<Long> teamUserVoIdList = teamUserVoList
+                .stream()
+                .map(TeamUserVo::getId)
+                .collect(Collectors.toList());
+        // 2、判断用户是否已经加入队伍（前端判断 "加入队伍" 显隐）
+        QueryWrapper<UserTeam> userTeamQueryWrapper = new QueryWrapper<>();
+        try {
+            userTeamQueryWrapper.eq("userId", loginUser.getId());
+            userTeamQueryWrapper.in("teamId", teamUserVoIdList);
+            // 已加入的队伍列表
+            List<UserTeam> userTeamList = userTeamService.list(userTeamQueryWrapper);
+            // 已加入的队伍id集合
+            Set<Long> hasJoinTeamIdSet = userTeamList
+                    .stream()
+                    .map(UserTeam::getTeamId)
+                    .collect(Collectors.toSet());
+            teamUserVoList.forEach(team -> {
+                boolean hasJoin = hasJoinTeamIdSet.contains(team.getId());
+                team.setHasJoin(hasJoin);
+            });
+        } catch (Exception e){}
+        // 查询每个队伍的已加入用户数
+        QueryWrapper<UserTeam> userTeamJoinQueryWrapper = new QueryWrapper<>();
+        userTeamJoinQueryWrapper.in("teamId", teamUserVoIdList);
+        List<UserTeam> userTeamList = userTeamService.list(userTeamJoinQueryWrapper);
+        // 队伍id => 一条或多条用户队伍列表（即该队伍已加入用户数）
+        Map<Long, List<UserTeam>> groupByTeamIdUserTeamMap = userTeamList
+                .stream().collect(Collectors.groupingBy(UserTeam::getTeamId));
+        // 依次获得并赋值
+        teamUserVoList.forEach(team -> {
+            int hasJoinNum = groupByTeamIdUserTeamMap
+                    .getOrDefault(team.getId(), new ArrayList<>()).size();
+            team.setHasJoinNum(hasJoinNum);
+        });
         return ResultUtils.success(teamUserVoList);
     }
 
@@ -262,9 +293,40 @@ public class TeamController {
         }
         teamQuery.setIdList(teamIdList);
         teamUserVoList = teamService.listTeams(teamQuery, true);
-        if(teamUserVoList == null) {
-            throw new BusinessException(ErrorCode.NULL_ERROR);
-        }
+        final List<Long> teamUserVoIdList = teamUserVoList
+                .stream()
+                .map(TeamUserVo::getId)
+                .collect(Collectors.toList());
+        // 2、判断用户是否已经加入队伍（前端判断 "加入队伍" 显隐）
+        QueryWrapper<UserTeam> userTeamQueryWrapper = new QueryWrapper<>();
+        try {
+            userTeamQueryWrapper.eq("userId", loginUser.getId());
+            userTeamQueryWrapper.in("teamId", teamUserVoIdList);
+            // 已加入的队伍列表
+            userTeamList = userTeamService.list(userTeamQueryWrapper);
+            // 已加入的队伍id集合
+            Set<Long> hasJoinTeamIdSet = userTeamList
+                    .stream()
+                    .map(UserTeam::getTeamId)
+                    .collect(Collectors.toSet());
+            teamUserVoList.forEach(team -> {
+                boolean hasJoin = hasJoinTeamIdSet.contains(team.getId());
+                team.setHasJoin(hasJoin);
+            });
+        } catch (Exception e){}
+        // 查询每个队伍的已加入用户数
+        QueryWrapper<UserTeam> userTeamJoinQueryWrapper = new QueryWrapper<>();
+        userTeamJoinQueryWrapper.in("teamId", teamUserVoIdList);
+        userTeamList = userTeamService.list(userTeamJoinQueryWrapper);
+        // 队伍id => 一条或多条用户队伍列表（即该队伍已加入用户数）
+        Map<Long, List<UserTeam>> groupByTeamIdUserTeamMap = userTeamList
+                .stream().collect(Collectors.groupingBy(UserTeam::getTeamId));
+        // 依次获得并赋值
+        teamUserVoList.forEach(team -> {
+            int hasJoinNum = groupByTeamIdUserTeamMap
+                    .getOrDefault(team.getId(), new ArrayList<>()).size();
+            team.setHasJoinNum(hasJoinNum);
+        });
         return ResultUtils.success(teamUserVoList);
     }
 }

@@ -53,4 +53,9 @@ public class TeamQuery extends PageRequest {
      * 状态 0 - 公开, 1 - 私有, 2 - 加密
      */
     private Integer status;
+
+    /**
+     * 状态数组-组合查询不同状态的队伍
+     */
+    private Integer[] statusArray;
 }

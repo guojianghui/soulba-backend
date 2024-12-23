@@ -9,7 +9,6 @@ import com.yupi.soulba.exception.BusinessException;
 import com.yupi.soulba.model.domain.User;
 import com.yupi.soulba.model.request.UserLoginRequest;
 import com.yupi.soulba.model.request.UserRegisterRequest;
-import com.yupi.soulba.model.vo.UserVo;
 import com.yupi.soulba.service.UserService;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -241,5 +240,20 @@ public class UserController {
         boolean b = userService.removeById(id);
         return ResultUtils.success(b);
     }
-    
+
+    /**
+     * 初始/更新标签
+     * @param updateTags
+     * @param request
+     * @return
+     */
+    @PostMapping("/tag/update")
+    public BaseResponse<Integer> updateTag(@RequestBody String updateTags, HttpServletRequest request) {
+        User loginUser = userService.getLoginUser(request);
+        if(loginUser == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR);
+        }
+        int result = userService.updateTagByUserId(updateTags, loginUser.getId());
+        return ResultUtils.success(result);
+    }
 }
