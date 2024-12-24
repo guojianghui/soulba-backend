@@ -26,7 +26,6 @@ public class TeamQuery extends PageRequest {
     /**
      * 搜索关键词（同时对 队伍名称 和 队伍描述 搜索）
      */
-    @TableField(exist = false)
     private String searchKeyText;
 
     /**
@@ -53,9 +52,4 @@ public class TeamQuery extends PageRequest {
      * 状态 0 - 公开, 1 - 私有, 2 - 加密
      */
     private Integer status;
-
-    /**
-     * 状态数组-组合查询不同状态的队伍
-     */
-    private Integer[] statusArray;
 }

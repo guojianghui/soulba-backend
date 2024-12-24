@@ -36,12 +36,19 @@ public interface TeamService extends IService<Team> {
     boolean disbandTeam(TeamDisbandRequest teamDisbandRequest, User loginUser);
 
     /**
-     * 搜索队伍
+     * 搜索队伍（公开 or 加密）
      * @param teamQuery
      * @param isAdmin
      * @return
      */
     List<TeamUserVo> listTeams(TeamQuery teamQuery, boolean isAdmin);
+
+    /**
+     * 搜索队伍（公开 and 加密）
+     * @param searchKeyText
+     * @return
+     */
+    List<TeamUserVo> listTeamsSearchTeam(String searchKeyText, boolean isAdmin);
 
     /**
      * 更新队伍

@@ -165,7 +165,7 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
     }
 
     /**
-     * 搜索队伍
+     * 搜索队伍（公开 and 加密）
      * @param teamQuery
      * @return
      */
@@ -207,22 +207,68 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
             }
             Integer status = teamQuery.getStatus();
             TeamStatusEnum statusEnum = TeamStatusEnum.getEnumByValue(status);
-            Integer[] statusArray = teamQuery.getStatusArray();
-            // 根据状态查询 首先判断状态数组
-            // 如果状态数组有值 优先根据状态数组查询
-            if(statusArray != null) {
-                queryWrapper.in("status", statusArray);
+            // 根据状态查询
+            // 如果枚举值不存在 默认查询所有队伍
+            if(statusEnum == null) {
+                List<Integer> statusValueList = Arrays.asList(0, 1, 2);
+                queryWrapper.in("status", statusValueList);
             } else {
-                // 状态数组为空 再判断枚举值
-                // 如果枚举值不存在 默认查询所有队伍
-                if(statusEnum == null) {
-                    List<Integer> statusValueList = Arrays.asList(0, 1, 2);
-                    queryWrapper.in("status", statusValueList);
-                } else {
-                    // 如果枚举值存在 按照前端要求查询的状态查询
-                    queryWrapper.eq("status", statusEnum.getValue());
-                }
+                // 如果枚举值存在 按照前端要求查询的状态查询
+                queryWrapper.eq("status", statusEnum.getValue());
             }
+        }
+        // 不展示已过期的队伍
+        // expireTime = null or expireTime > now()
+        queryWrapper.and(q -> q.gt("expireTime", new Date()).or().isNull("expireTime"));
+        List<Team> teamList = this.list(queryWrapper);
+        if(CollectionUtils.isEmpty(teamList)) {
+            return new ArrayList<>();
+        }
+// 1. 写 SQL 查询
+// 查询队伍和创建人的信息: select * from team t left join user u on t.userId = u.id;
+// 查询队伍和已加入队伍成员的信息: select * from team t join user_team ut on t.id = ut.teamId;
+        // 关联查询创建人的信息
+        List<TeamUserVo> teamUserVoList = new ArrayList<>();
+        for (Team team : teamList) {
+            Long userId = team.getUserId();
+            if(userId == null) {
+                continue;
+            }
+            User user = userService.getById(userId);
+            TeamUserVo teamUserVo = new TeamUserVo();
+            // 封装 teamUserVo
+            BeanUtils.copyProperties(team, teamUserVo);
+            //脱敏用户信息
+            User safetyUser = userService.getSafetyUser(user);
+            if(user != null) {
+                UserVo userVo = new UserVo();
+                // 封装 teamUserVo
+                BeanUtils.copyProperties(user, userVo);
+                // 将队伍创建人信息封装进 teamUserVo
+                teamUserVo.setCreateUserVo(userVo);
+            }
+            teamUserVoList.add(teamUserVo);
+        }
+        return teamUserVoList;
+    }
+
+    /**
+     * 搜索队伍（公开 and 加密）
+     * @param searchKeyText
+     * @return
+     */
+    @Override
+    public List<TeamUserVo> listTeamsSearchTeam(String searchKeyText, boolean isAdmin) {
+        QueryWrapper<Team> queryWrapper = new QueryWrapper<>();
+        // 组合查询条件
+        if (StringUtils.isNotBlank(searchKeyText)) {
+            // 搜索关键词（同时对 队伍名称 和 队伍描述 搜索）
+            if(StringUtils.isNotBlank(searchKeyText)) {
+                queryWrapper.and(q -> q.like("name", searchKeyText).or().like("description", searchKeyText));
+            }
+            List<Integer> statusList = Arrays.asList(0, 2);
+            queryWrapper.in("status", statusList);
+
         }
         // 不展示已过期的队伍
         // expireTime = null or expireTime > now()
