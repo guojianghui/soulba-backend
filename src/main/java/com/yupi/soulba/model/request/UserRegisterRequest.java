@@ -22,6 +22,16 @@ public class UserRegisterRequest implements Serializable {
     private String userAccount;
 
     /**
+     * 用户昵称
+     */
+    private String username;
+
+    /**
+     * 个性签名
+     */
+    private String profile;
+
+    /**
      * 用户密码
      */
     private String userPassword;

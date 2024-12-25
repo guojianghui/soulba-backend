@@ -2,7 +2,6 @@ package com.yupi.soulba.model.domain;
 
 import com.baomidou.mybatisplus.annotation.*;
 import lombok.Data;
-
 import java.io.Serializable;
 import java.util.Date;
 
@@ -34,6 +33,11 @@ public class User implements Serializable {
      * 用户头像
      */
     private String avatarUrl;
+
+    /**
+     * 个人简介
+     */
+    private String profile;
 
     /**
      * 性别

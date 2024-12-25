@@ -28,8 +28,6 @@ import static com.yupi.soulba.contant.UserConstant.USER_LOGIN_STATE;
 
 /**
  * 用户服务实现类
- *
- * 
  */
 @Service
 @Slf4j
@@ -48,19 +46,27 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
      * 用户注册
      *
      * @param userAccount   用户账户
+     * @param username      用户昵称
+     * @param profile       个性签名
      * @param userPassword  用户密码
      * @param checkPassword 校验密码
      * @param planetCode    星球编号
      * @return 新用户 id
      */
     @Override
-    public long userRegister(String userAccount, String userPassword, String checkPassword, String planetCode) {
+    public long userRegister(String userAccount, String username , String profile, String userPassword, String checkPassword, String planetCode) {
         // 1. 校验
         if (StringUtils.isAnyBlank(userAccount, userPassword, checkPassword, planetCode)) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "参数为空");
         }
         if (userAccount.length() < 4) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "用户账号过短");
+        }
+        if (username.length() > 36) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "用户昵称过长");
+        }
+        if (profile.length() > 80) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "个性签名过长");
         }
         if (userPassword.length() < 8 || checkPassword.length() < 8) {
             throw new BusinessException(ErrorCode.PARAMS_ERROR, "用户密码过短");
@@ -97,6 +103,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         String encryptPassword = DigestUtils.md5DigestAsHex((SALT + userPassword).getBytes());
         // 3. 插入数据
         User user = new User();
+        user.setUsername(username);
+        user.setProfile(profile);
         user.setUserAccount(userAccount);
         user.setUserPassword(encryptPassword);
         user.setPlanetCode(planetCode);
@@ -161,10 +169,20 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         if (originUser == null) {
             return null;
         }
+        if(originUser.getProfile() == null) {
+            originUser.setProfile("");
+        }
+        if(originUser.getUsername() == null) {
+            originUser.setUsername("");
+        }
+        if(originUser.getEmail() == null) {
+            originUser.setEmail("");
+        }
         User safetyUser = new User();
         safetyUser.setId(originUser.getId());
         safetyUser.setUsername(originUser.getUsername());
         safetyUser.setUserAccount(originUser.getUserAccount());
+        safetyUser.setProfile(originUser.getProfile());
         safetyUser.setAvatarUrl(originUser.getAvatarUrl());
         safetyUser.setGender(originUser.getGender());
         safetyUser.setPhone(originUser.getPhone());

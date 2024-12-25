@@ -6,6 +6,8 @@ import com.yupi.soulba.common.BaseResponse;
 import com.yupi.soulba.common.ErrorCode;
 import com.yupi.soulba.common.ResultUtils;
 import com.yupi.soulba.exception.BusinessException;
+import com.yupi.soulba.mapper.TeamMapper;
+import com.yupi.soulba.mapper.UserMapper;
 import com.yupi.soulba.model.domain.Team;
 import com.yupi.soulba.model.domain.User;
 import com.yupi.soulba.model.domain.UserTeam;
@@ -46,6 +48,9 @@ public class TeamController {
     
     @Resource
     private UserTeamService userTeamService;
+    
+    @Resource
+    private TeamMapper teamMapper;
 
     /**
      * 新增队伍
@@ -344,6 +349,72 @@ public class TeamController {
         }
         teamQuery.setIdList(teamIdList);
         teamUserVoList = teamService.listTeams(teamQuery, true);
+        final List<Long> teamUserVoIdList = teamUserVoList
+                .stream()
+                .map(TeamUserVo::getId)
+                .collect(Collectors.toList());
+        // 2、判断用户是否已经加入队伍（前端判断 "加入队伍" 显隐）
+        QueryWrapper<UserTeam> userTeamQueryWrapper = new QueryWrapper<>();
+        try {
+            userTeamQueryWrapper.eq("userId", loginUser.getId());
+            userTeamQueryWrapper.in("teamId", teamUserVoIdList);
+            // 已加入的队伍列表
+            userTeamList = userTeamService.list(userTeamQueryWrapper);
+            // 已加入的队伍id集合
+            Set<Long> hasJoinTeamIdSet = userTeamList
+                    .stream()
+                    .map(UserTeam::getTeamId)
+                    .collect(Collectors.toSet());
+            teamUserVoList.forEach(team -> {
+                boolean hasJoin = hasJoinTeamIdSet.contains(team.getId());
+                team.setHasJoin(hasJoin);
+            });
+        } catch (Exception e){}
+        // 查询每个队伍的已加入用户数
+        QueryWrapper<UserTeam> userTeamJoinQueryWrapper = new QueryWrapper<>();
+        userTeamJoinQueryWrapper.in("teamId", teamUserVoIdList);
+        userTeamList = userTeamService.list(userTeamJoinQueryWrapper);
+        // 队伍id => 一条或多条用户队伍列表（即该队伍已加入用户数）
+        Map<Long, List<UserTeam>> groupByTeamIdUserTeamMap = userTeamList
+                .stream().collect(Collectors.groupingBy(UserTeam::getTeamId));
+        // 依次获得并赋值
+        teamUserVoList.forEach(team -> {
+            int hasJoinNum = groupByTeamIdUserTeamMap
+                    .getOrDefault(team.getId(), new ArrayList<>()).size();
+            team.setHasJoinNum(hasJoinNum);
+        });
+        return ResultUtils.success(teamUserVoList);
+    }
+
+    /**
+     * 根据用户id查询其加入的队伍列表
+     * @param userId
+     * @return
+     */
+    @GetMapping("/list/user/join")
+    public BaseResponse<List<TeamUserVo>> listUserJoinTeams(@RequestParam(required = false) Long userId, HttpServletRequest request) {
+        User loginUser = userService.getLoginUser(request);
+        QueryWrapper<UserTeam> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("userId", userId);
+        List<UserTeam> userTeamList = userTeamService.list(queryWrapper);
+        // 取出不重复的 teamIdList
+        Map<Long, List<UserTeam>> listMap = userTeamList.stream()
+                .collect(Collectors.groupingBy(UserTeam::getTeamId));
+        List<Long> teamIdList = new ArrayList<>(listMap.keySet());
+        List<TeamUserVo> teamUserVoList = new ArrayList<>();
+        // 因为listTeams方法如果查询条件为空,默认查询所有队伍 
+        // listUserJoinTeams方法需要没有加入队伍时显示数据为空
+        // 所以直接返回空集合 避免查询所有队伍
+        if(CollectionUtils.isEmpty(teamIdList)) {
+            teamUserVoList.clear();
+            return ResultUtils.success(teamUserVoList);
+        }
+        for (Long teamId : teamIdList) {
+            Team team = teamMapper.selectById(teamId);
+            TeamUserVo teamUserVo = new TeamUserVo();
+            BeanUtils.copyProperties(team, teamUserVo);
+            teamUserVoList.add(teamUserVo);
+        }
         final List<Long> teamUserVoIdList = teamUserVoList
                 .stream()
                 .map(TeamUserVo::getId)

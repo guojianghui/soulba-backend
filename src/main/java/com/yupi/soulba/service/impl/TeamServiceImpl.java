@@ -393,7 +393,8 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
             // 只有一个线程能获取到锁 抢到锁后执行业务逻辑
             while(true){
                 if(lock.tryLock(0, -1, TimeUnit.MILLISECONDS)){
-                    System.out.println("getLock: " + Thread.currentThread().getId());
+//                    // 运行情况下注释掉 因为打印非常影响性能
+//                    System.out.println("getLock: " + Thread.currentThread().getId());
                     QueryWrapper<UserTeam> queryWrapper = new QueryWrapper<>();
                     queryWrapper.eq("userId", userId);
                     long hasJoinTeamNum = userTeamService.count(queryWrapper);
@@ -430,7 +431,8 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
              */
             // 只能释放自己的锁
             if(lock.isHeldByCurrentThread()){
-                System.out.println("unlock: " + Thread.currentThread().getId());
+//                // 运行情况下注释掉 因为打印非常影响性能
+//                System.out.println("unlock: " + Thread.currentThread().getId());
                 lock.unlock();
             }
         }

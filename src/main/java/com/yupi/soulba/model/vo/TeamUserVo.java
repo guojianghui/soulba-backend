@@ -28,7 +28,7 @@ public class TeamUserVo implements Serializable {
     private String name;
 
     /**
-     * 描述
+     * 队伍描述
      */
     private String description;
 

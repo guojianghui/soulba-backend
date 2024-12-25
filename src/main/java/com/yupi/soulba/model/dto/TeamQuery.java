@@ -26,6 +26,7 @@ public class TeamQuery extends PageRequest {
     /**
      * 搜索关键词（同时对 队伍名称 和 队伍描述 搜索）
      */
+    @TableField(exist = false)
     private String searchKeyText;
 
     /**

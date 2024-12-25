@@ -1,7 +1,6 @@
 package com.yupi.soulba.model.domain;
 
 import com.baomidou.mybatisplus.annotation.*;
-
 import java.io.Serializable;
 import java.util.Date;
 import lombok.Data;
@@ -28,7 +27,7 @@ public class Team implements Serializable {
     private String name;
 
     /**
-     * 描述
+     * 队伍描述
      */
     private String description;
 
