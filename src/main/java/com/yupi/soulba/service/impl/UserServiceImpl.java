@@ -213,15 +213,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
      */
     @Override
     public List<User> searchUsersByTags(List<String> tagNameList){
-       if(CollectionUtils.isEmpty(tagNameList)) {
-           throw new BusinessException(ErrorCode.PARAMS_ERROR);
-       }
         //1. 先查绚所有用户
         QueryWrapper<User> queryWrapper = new QueryWrapper<>();
         List<User> userList = userMapper.selectList(queryWrapper);
-
         Gson gson = new Gson();
-        
         //2. 在内存中判断是否包含要求的标签
         return userList.stream().filter((user) -> {
             String tagsStr = user.getTags();

@@ -7,6 +7,8 @@ import com.yupi.soulba.common.ErrorCode;
 import com.yupi.soulba.common.ResultUtils;
 import com.yupi.soulba.exception.BusinessException;
 import com.yupi.soulba.model.domain.User;
+import com.yupi.soulba.model.dto.TeamQuery;
+import com.yupi.soulba.model.dto.UserQuery;
 import com.yupi.soulba.model.request.UserLoginRequest;
 import com.yupi.soulba.model.request.UserRegisterRequest;
 import com.yupi.soulba.service.UserService;
@@ -18,6 +20,7 @@ import org.springframework.util.CollectionUtils;
 import org.springframework.web.bind.annotation.*;
 import javax.annotation.Resource;
 import javax.servlet.http.HttpServletRequest;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
@@ -120,16 +123,12 @@ public class UserController {
     }
 
     /**
-     * 搜索用户列表
+     * 根据用户名模糊匹配 搜索用户列表
      * @param username
-     * @param request
      * @return
      */
-    @GetMapping("/search")
-    public BaseResponse<List<User>> searchUsers(String username, HttpServletRequest request) {
-        if (!userService.isAdmin(request)) {
-            throw new BusinessException(ErrorCode.NO_AUTH, "缺少管理员权限");
-        }
+    @GetMapping("/search/username")
+    public BaseResponse<List<User>> searchUsers(String username) {
         QueryWrapper<User> queryWrapper = new QueryWrapper<>();
         if (StringUtils.isNotBlank(username)) {
             queryWrapper.like("username", username);
@@ -140,17 +139,68 @@ public class UserController {
     }
 
     /**
+     * 根据关键词模糊匹配 username profile tags 搜索用户列表
+     * @param searchText
+     * @return
+     */
+    @GetMapping("/search/text")
+    public List<User> searchUsersBySearchText(String searchText) {
+        QueryWrapper<User> queryWrapper = new QueryWrapper<>();
+        // 根据searchText对 username profile tags 三个字段进行模糊查询
+        queryWrapper.like("username", searchText)
+                .or().like("profile", searchText)
+                .or().like("tags", searchText);
+        List<User> userList = userService.list(queryWrapper)
+                .stream()
+                .map(user -> userService.getSafetyUser(user))
+                .collect(Collectors.toList());
+        return userList;
+    }
+
+    /**
      * 通过标签搜索用户列表
      * @param tagNameList
      * @return
      */
     @GetMapping("/search/tags")
-    public BaseResponse<List<User>> searchUsersByTags(@RequestParam(required = false) List<String> tagNameList) {
-        if(CollectionUtils.isEmpty(tagNameList)) {
-            throw new BusinessException(ErrorCode.PARAMS_ERROR);
-        }
+    public List<User> searchUsersByTags(List<String> tagNameList) {
         List<User> userList = userService.searchUsersByTags(tagNameList);
-        return ResultUtils.success(userList);
+        return userList;
+    }
+
+    /**
+     * 通过关键词和标签搜索用户
+     * @param userQuery
+     * @return
+     */
+    @GetMapping("/search")
+    public BaseResponse<List<User>> searchUserBySearchTextAndTags(UserQuery userQuery) {
+        List<String> tagNameList = userQuery.getTagNameList();
+        String searchText = userQuery.getSearchText();
+        List<User> userList = new ArrayList<>();
+        // 去重与否的标识 默认去重
+        boolean flag = true;
+        // 根据关键词模糊查询
+        if(StringUtils.isNotEmpty(searchText)) {
+            List<User> userListBySearchText = this.searchUsersBySearchText(searchText);
+            userList.addAll(userListBySearchText);
+        }
+        // 如果前一个搜索结果为空 则无必要去重
+        if(CollectionUtils.isEmpty(userList)) {
+            flag = false;
+        }
+        // 根据标签查询查询
+        if(!CollectionUtils.isEmpty(tagNameList)) {
+            List<User> userListByTags = this.searchUsersByTags(tagNameList);
+            userList.addAll(userListByTags);
+        }
+        if(flag) {
+            // 将合并列表去重
+            return ResultUtils.success(userList.stream().distinct().collect(Collectors.toList()));
+        } else {
+            // 不用去重则直接返回
+            return ResultUtils.success(userList);
+        }
     }
 
     /**
