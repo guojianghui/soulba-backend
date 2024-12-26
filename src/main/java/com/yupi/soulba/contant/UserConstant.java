@@ -15,12 +15,10 @@ public interface UserConstant {
     //  ------- 权限 --------
 
     /**
-     * 默认权限
+     * 普通用户权限
      */
     int DEFAULT_ROLE = 0;
-
-    // https://space.bilibili.com/12890453/
-
+    
     /**
      * 管理员权限
      */
