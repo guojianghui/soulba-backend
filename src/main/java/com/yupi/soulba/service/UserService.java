@@ -99,4 +99,11 @@ public interface UserService extends IService<User> {
      * @return
      */
     int updateTagByUserId(String updateTags, long userId);
+    
+    /**
+     * 根据队伍Id查看成员列表
+     * @param viewTeamId
+     * @return
+     */
+    List<User> viewTeamMembers(Long viewTeamId);
 }

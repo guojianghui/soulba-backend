@@ -1,12 +1,10 @@
 package com.yupi.soulba.common;
 
 import lombok.Data;
-
 import java.io.Serializable;
 
 /**
  * 通用返回类
- *
  * @author 黄云杰、过江辉
  */
 @Data

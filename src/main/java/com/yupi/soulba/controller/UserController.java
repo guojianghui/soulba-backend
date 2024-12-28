@@ -308,4 +308,17 @@ public class UserController {
         int result = userService.updateTagByUserId(updateTags, loginUser.getId());
         return ResultUtils.success(result);
     }
+
+    /**
+     * 根据队伍Id查看成员列表
+     * @param viewTeamId
+     * @return
+     */
+    @GetMapping("/team/members")
+    public BaseResponse<List<User>> viewTeamMembers(Long viewTeamId) {
+        if(viewTeamId == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "想要查看成员的队伍不存在");
+        }
+        return ResultUtils.success(userService.viewTeamMembers(viewTeamId));
+    }
 }

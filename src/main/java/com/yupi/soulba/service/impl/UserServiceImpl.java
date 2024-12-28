@@ -7,8 +7,10 @@ import com.google.gson.reflect.TypeToken;
 import com.yupi.soulba.common.ErrorCode;
 import com.yupi.soulba.exception.BusinessException;
 import com.yupi.soulba.model.domain.User;
+import com.yupi.soulba.model.domain.UserTeam;
 import com.yupi.soulba.service.UserService;
 import com.yupi.soulba.mapper.UserMapper;
+import com.yupi.soulba.service.UserTeamService;
 import com.yupi.soulba.utils.AlgorithmUtils;
 import javafx.util.Pair;
 import lombok.extern.slf4j.Slf4j;
@@ -36,6 +38,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
 
     @Resource
     private UserMapper userMapper;
+    
+    @Resource
+    private UserTeamService userTeamService;
     
     /**
      * 盐值，混淆密码
@@ -145,12 +150,15 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         // 查询用户是否存在
         QueryWrapper<User> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("userAccount", userAccount);
-        queryWrapper.eq("userPassword", encryptPassword);
         User user = userMapper.selectOne(queryWrapper);
         // 用户不存在
         if (user == null) {
-            log.info("user login failed, userAccount cannot match userPassword");
-            return null;
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "此账号不存在");
+        }
+        queryWrapper.eq("userPassword", encryptPassword);
+        user = userMapper.selectOne(queryWrapper);
+        if(user == null) {
+            throw new BusinessException(ErrorCode.PARAMS_ERROR, "密码错误");
         }
         // 3. 用户脱敏
         User safetyUser = getSafetyUser(user);
@@ -277,6 +285,25 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         }
         oldUser.setTags(updateTags);
         return userMapper.updateById(oldUser);
+    }
+
+    /**
+     * 根据队伍Id查看成员列表
+     * @param viewTeamId
+     * @return
+     */
+    @Override
+    public List<User> viewTeamMembers(Long viewTeamId) {
+        QueryWrapper<UserTeam> queryWrapper = new QueryWrapper<>();
+        queryWrapper.eq("teamId", viewTeamId);
+        List<UserTeam> userTeamList = userTeamService.list(queryWrapper);
+        List<User> membersList = new ArrayList<>();
+        for (UserTeam userTeam : userTeamList) {
+            // 获得用户并脱敏
+            User safetyUser = this.getSafetyUser(this.getById(userTeam.getUserId()));
+            membersList.add(safetyUser);
+        }
+        return membersList;
     }
 
     /**

@@ -46,6 +46,9 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
     
     @Resource
     private RedissonClient redissonClient;
+    
+    @Resource
+    private TeamMapper teamMapper;
 
     /**
      * 创建队伍
@@ -171,6 +174,17 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
      */
     @Override
     public List<TeamUserVo> listTeams(TeamQuery teamQuery, boolean isAdmin) {
+        // 优先判断删除过期队伍
+        QueryWrapper<Team> expireTeamQueryWrapper = new QueryWrapper<>();
+        expireTeamQueryWrapper.and(q -> q.lt("expireTime", new Date()).or().isNull("expireTime"));
+        List<Team> expireTeamList = this.list(expireTeamQueryWrapper);
+        List<Long> expireTeamIdList = new ArrayList<>();
+        for (Team team : expireTeamList) {
+            expireTeamIdList.add(team.getId());
+        }
+        if(!expireTeamList.isEmpty()) {
+            teamMapper.deleteBatchIds(expireTeamIdList);
+        }
         QueryWrapper<Team> queryWrapper = new QueryWrapper<>();
         // 组合查询条件
         if (teamQuery != null) {
@@ -217,9 +231,9 @@ public class TeamServiceImpl extends ServiceImpl<TeamMapper, Team> implements Te
                 queryWrapper.eq("status", statusEnum.getValue());
             }
         }
-        // 不展示已过期的队伍
-        // expireTime = null or expireTime > now()
-        queryWrapper.and(q -> q.gt("expireTime", new Date()).or().isNull("expireTime"));
+//        // 不展示已过期的队伍
+//        // expireTime = null or expireTime > now()
+//        queryWrapper.and(q -> q.gt("expireTime", new Date()).or().isNull("expireTime"));
         List<Team> teamList = this.list(queryWrapper);
         if(CollectionUtils.isEmpty(teamList)) {
             return new ArrayList<>();
