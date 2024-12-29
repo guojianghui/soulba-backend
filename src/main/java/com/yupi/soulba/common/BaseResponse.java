@@ -5,6 +5,7 @@ import java.io.Serializable;
 
 /**
  * 通用返回类
+ * 
  * @author 黄云杰、过江辉
  */
 @Data
@@ -30,7 +31,6 @@ public class BaseResponse<T> implements Serializable {
      */
     private String description;
 
-    // https://t.zsxq.com/0emozsIJh
     public BaseResponse(int code, T data, String message, String description) {
         this.code = code;
         this.data = data;
@@ -40,10 +40,6 @@ public class BaseResponse<T> implements Serializable {
 
     public BaseResponse(int code, T data, String message) {
         this(code, data, message, "");
-    }
-
-    public BaseResponse(int code, T data) {
-        this(code, data, "", "");
     }
 
     public BaseResponse(ErrorCode errorCode) {

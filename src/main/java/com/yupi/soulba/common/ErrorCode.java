@@ -15,6 +15,9 @@ public enum ErrorCode {
     FORBID_OPERATION(40301, "禁止操作", ""),
     SYSTEM_ERROR(50000, "系统内部异常", "");
 
+    /**
+     * 状态码
+     */
     private final int code;
 
     /**
