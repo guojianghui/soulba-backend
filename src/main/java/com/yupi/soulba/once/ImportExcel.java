@@ -15,7 +15,7 @@ public class ImportExcel {
      */
     public static void main(String[] args) {
         
-        String fileName = "C:\\星球项目\\user-center-backend-master\\src\\main\\resources\\testExcel.xlsx";
+        String fileName = "C:\\星球项目\\SoulBa\\soulba-backend\\src\\main\\resources\\testExcel.xlsx";
         readByListener(fileName);
         synchronousRead(fileName);
         
