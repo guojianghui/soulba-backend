@@ -12,6 +12,11 @@ public enum TeamStatusEnum {
     private int value;
     
     private String text;
+
+    TeamStatusEnum(int value, String text) {
+        this.value = value;
+        this.text = text;
+    }
     
     public static TeamStatusEnum getEnumByValue(Integer value) {
         if(value == null) {
@@ -25,12 +30,7 @@ public enum TeamStatusEnum {
         }
         return null;
     }
-
-    TeamStatusEnum(int value, String text) {
-        this.value = value;
-        this.text = text;
-    }
-
+    
     public int getValue() {
         return value;
     }

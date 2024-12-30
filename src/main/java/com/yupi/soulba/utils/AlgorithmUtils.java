@@ -5,6 +5,7 @@ import java.util.Objects;
 
 /**
  * 算法工具类
+ * 
  * @author 过江辉
  */
 public class AlgorithmUtils {
