@@ -18,7 +18,7 @@ public class PageRequest implements Serializable {
     /**
      * 页面大小
      */
-    protected int pageSize = 10;
+    protected int pageSize = 20;
 
     /**
      * 当前是第几页
