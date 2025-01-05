@@ -241,8 +241,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
             return true;
         }).map(this::getSafetyUser).collect(Collectors.toList());
     }
-
-
+    
     /**
      * 更新用户信息
      * @param user
@@ -366,8 +365,6 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User>
         Gson gson = new Gson();
         List<String> tagList = gson.fromJson(tags, new TypeToken<List<String>>() {
         }.getType());
-//  key:用户列表下标 => value:相似度
-//  SortedMap<Integer, Long> indexDistanceMap = new TreeMap<>(Comparator.comparingInt(a -> a));
         List<Pair<User, Long>> userScoreList = new ArrayList<>();
         // 依次计算用户的相似度 并放入 userScoreList
         for (int i = 0; i < filterUserList.size(); i++) {
